@@ -147,6 +147,7 @@ public final class ClientBootstrap {
                             .bounds(8, screen.height - 28, 180, 20)
                             .build());
         }
+        WhitelistDisconnectHelper.enhance(event);
     }
 
     public static void open() {
