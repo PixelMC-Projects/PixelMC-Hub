@@ -1,29 +1,52 @@
-# PixelMC-Hub · 旅人手册
+<p align="center">
+  <img src="docs/logo.png" width="180" alt="PixelMC-Hub">
+</p>
 
-Minecraft 玩家个人面板：查看旅程信息、佩戴称号、翻阅收藏的签笺、整合包更新日志和玩家排行。浅深色玻璃界面，包含公开名片、旅程纪念、立体头像、手写开屏与页面动效。
+<h1 align="center">PixelMC-Hub · 旅人手册</h1>
 
-项目包含网页设计参考，以及 `minecraft/` 中的 **Forge 1.20.1 / Java 17 原生 Skija 玩家面板与可选服务端连接**。游戏内模式读取 Manager 的当前存档统计、MemorialTitles 的称号和 DailyFortunes 的归档签笺；模块缺失时显示原因。抽签、解签与存签仍由游戏内物品和方块完成，个人手册展示选择不改变藏签匣方块。
+<p align="center">
+  面向 <strong>Minecraft 1.20.1（Forge）</strong> 的原生玻璃风玩家个人面板——旅程记录、称号收藏、每日签历、更新日志、全服排行与 AI 助手一站聚合。
+</p>
 
-在 `minecraft/` 运行 `gradlew build`，使用 `build/libs/pixelmc-hub-forge-1.20.1-0.5.5-dev.jar`（不要使用 `thin-dev.jar`）。真实数据需要在客户端和服务器安装 Hub，并配合同批构建、协议 v1 的 Manager／MemorialTitles／DailyFortunes 对应版本；Hub 不要求三个模块全部安装，也不向客户端提供数据库或管理凭据。进入世界后按 **H** 打开、**Esc** 返回；偏好按玩家与服务器／存档隔离，保存在客户端的 `config/pixelmc-hub-client.json`。当前客户端渲染库仅含 Windows x64；0.5.5-dev 本地候选加入连续滚动的更新日志、持久缓存与增量同步，以及点赞和仅本人/管理员可见的留言回复；此功能需要配套 Manager 0.9.0-dev 游戏桥接和独立服务。本地候选另含三项排行榜、可选食物书适配、变化通知和动画，含客户端启动预热及通用绘制资源复用；已有登录预载、会话同步及签历缓存继续保留，实际游戏体验待用户验收，见[接入契约](docs/player-integration-contract.md)与[效果边界](docs/native-visual-parity.md)。
+<p align="center">
+  <strong>简体中文</strong> ·
+  <a href="README.en.md">English</a> ·
+  <a href="https://github.com/PixelMC-Projects/PixelMC-Hub/issues">反馈问题</a> ·
+  <a href="LICENSE">Apache-2.0</a>
+</p>
 
-更新日志入口在登录时预取发布状态；入口 NEW 与单篇 NEW 分别保存：进入列表清除入口提示，正文显示后才清除该篇提示。资料和旅程等层级页面的 Esc 逐层返回。问舟首次进入的引导与其协议确认相互独立。上述均为 Forge 1.20.1 本地候选，尚未部署。
+---
 
-网页参考与标题画面的“本地预览”保留明确的演示数据。网页需要 Node.js 22.12+：在项目根目录执行 `npm ci`、`npm run dev`，打开 <http://127.0.0.1:4176>；`npm run build` 生成静态页面。
+**PixelMC-Hub（旅人手册）** 是一本按 `H` 即可随时翻开的联机服个人手册。它用原生 Skija 渲染出丝滑的浅/深色玻璃界面，把原本分散在聊天指令、网页和记事本里的信息整合到一处，让每位玩家在游戏内就能回顾自己的冒险足迹、展示个人名片、翻看服务器动态。
 
-## English
+所有联动模组均为**可选扩展**——哪怕服务器只装了其中一部分，其余功能也会优雅显示状态，互不拖累。
 
-A Minecraft player panel for journey information, equipped titles, collected fortunes, modpack changelogs, and player leaderboards, with light and dark glass surfaces, public profiles, journey memories, layered skin heads, a handwritten greeting, and animated pages.
+## 核心特性
 
-This repository contains the web design reference and a **Forge 1.20.1 / Java 17 native Skija player panel with an optional server bridge** under `minecraft/`. In-world panels read current-save statistics from Manager, titles from MemorialTitles, and archived fortunes from DailyFortunes. Missing modules show an unavailable state. Drawing, interpreting, and archiving fortunes remain in-game interactions; personal handbook selections do not change physical chests.
+| 特性 | 说明 |
+| --- | --- |
+| **个人主页与公开名片** | 展示立体玩家头像、当前存档旅程统计、佩戴称号与个人精选展示；支持互看在线或同服玩家的公开名片。 |
+| **称号与每日签历收藏** | 联动 **MemorialTitles** 自由切换已获得的纪念称号；联动 **DailyFortunes** 按日历翻阅收藏的签笺并挑选展示，抽签与存签仍保留在游戏内实景互动中。 |
+| **整合包更新日志** | 登录自动提醒未读更新，游戏内连续滚动阅读图文更新日志，支持点赞与向服主留言反馈。 |
+| **全服趣味排行榜** | 实时查看在线时长、美食收藏（可选适配食物书）与每日抽签三项排行，随时看清服里谁是吃货或欧皇。 |
+| **原生动效与主题切换** | 浅色 / 深色毛玻璃主题与季节限定界面随心切换，内置平滑翻页动效与按键导航；标题画面也提供「本地预览」可直接体验界面。 |
+| **可扩展 AI 助手入口** | 安装 **WenZhou-Agent（问舟 AI）** 后，在手册左侧直接呼出游戏内玩法助手，无需切出游戏查攻略。 |
 
-Run `gradlew build` in `minecraft/` and use `build/libs/pixelmc-hub-forge-1.20.1-0.5.5-dev.jar`, excluding the `thin-dev.jar`. Live data requires Hub on both client and server, with matching protocol-v1 Manager, MemorialTitles and DailyFortunes builds from this integration set. Providers are optional; client JVMs receive no database or administrator credentials. Press **H** in a world to open and **Esc** to return. Preferences are stored per player and server/save in `config/pixelmc-hub-client.json`. Client rendering currently bundles Windows x64 libraries only. The local 0.5.5-dev candidate adds continuously scrolling changelogs with durable differential caches, likes and private player/admin conversations, requiring the matching Manager 0.9.0-dev game bridge and independent service. The candidate also includes three leaderboards, optional food-book compatibility, committed change hints and animations, plus startup graphics warmup and reusable rendering resources. Existing preloading, session synchronization and fortune caches are preserved; gameplay acceptance remains pending; see the [integration contract](docs/player-integration-contract.md) and [visual limits](docs/native-visual-parity.md).
+## 安装与使用
 
-Changelog publication state is prefetched at login. The navigation NEW and per-article NEW states are separate: opening the list clears the navigation indicator, and displaying an article clears that article’s indicator. Esc returns through profile and journey layers. Wenzhou first-visit guidance is separate from agreement acceptance. These are local Forge 1.20.1 candidate behaviors, not a deployment.
+客户端与服务端均需安装（Minecraft `1.20.1` · Forge `47.3.33+` · Java 17；客户端原生渲染库当前支持 Windows x64）。
 
-The web reference and explicit title-screen local preview retain clearly labelled demo data. For the web reference, use Node.js 22.12+, run `npm ci` and `npm run dev` from the repository root, and visit <http://127.0.0.1:4176>. `npm run build` creates a static build.
+1. 将模组放入客户端与服务端的 `mods/` 目录。
+2. 进入世界后按 **`H`** 打开旅人手册，按 **`Esc`** 逐层返回或关闭；偏好设置按服务器自动隔离保存。
+3. 如需启用完整统计、称号、签历、更新日志或排行榜，在服务端搭配安装 [PixelMC Manager](https://github.com/PixelMC-Projects/pixelmcmanager-forge) 及对应生态模组即可。
 
-## License / 许可
+## 进阶文档
 
-自有代码 / Original application code: Copyright © 2026 zhan_cpu / PixelMC Projects, [Apache-2.0](LICENSE)。允许闭源修改和商用，按许可保留版权、许可和适用声明。Closed-source modifications and commercial use are permitted, subject to the license and notice requirements.
+- [接入契约与数据接口](docs/player-integration-contract.md) · [设计规范](docs/design-spec.md) · [视觉与平台边界](docs/native-visual-parity.md) · [开源致谢](NOTICE.md)
+- 本地构建：在 `minecraft/` 下运行 `gradlew build`（网页参考预览在根目录执行 `npm ci && npm run dev`）。
 
-React Bits 组件保留其独立的 [MIT + Commons Clause](src/vendor/react-bits/LICENSE.md) 条款，不能当作 Apache 或标准 MIT 组件单独再分发。已有美术素材与签文仍使用原授权。React Bits components and reused artwork retain their separate terms; this is an application, not a component redistribution package. [完整声明 / Notices](NOTICE.md).
+---
+
+<p align="center">
+  原作者：<a href="https://github.com/PixelMC-Projects">zcpu · PixelMC</a> · 基于 <a href="LICENSE">Apache-2.0</a> 协议开源
+</p>
