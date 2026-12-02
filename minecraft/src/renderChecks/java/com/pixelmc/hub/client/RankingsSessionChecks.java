@@ -46,6 +46,14 @@ public final class RankingsSessionChecks {
         ClientHubSession.receive(new HubNetwork.Response(failed.session(),failed.id(),failed.module(),failed.action(),true,"bad json"));
         check(((Map<?,?>)field(ClientHubSession.class,"rankingRequests").get(session)).isEmpty(),"Malformed response retained captured request versions");
         before=sent.size();tick();check(sent.size()==before,"Malformed response retried forever");
+        ClientHubSession.panelClosed();ClientHubSession.panelOpened();tick();
+        check(sent.size()==before+1&&last().action().equals("window"),"Reopening Hub did not recover previously failed board");
+        reply(window(snapshot,"food"));before=sent.size();tick();check(sent.size()==before,"Recovered board kept polling");
+        ClientHubSession.panelClosed();for(int i=0;i<5;i++)tick();ClientHubSession.panelOpened();tick();
+        check(sent.size()==before,"Quick reopen within cooldown triggered redundant window fetch");
+        ClientHubSession.panelClosed();for(int i=0;i<16;i++)tick();ClientHubSession.panelOpened();tick();
+        check(sent.size()==before+1&&last().action().equals("window"),"Reopening Hub after stale cooldown did not refresh viewed board");
+        reply(window(snapshot,"food"));before=sent.size();tick();check(sent.size()==before,"Stale-reopen refresh kept polling");
         ClientHubSession.panelClosed();ClientHubSession.rankingsChanged(generation,1);tick();check(sent.size()==before,"Closed panel fetched data");
         ClientHubSession.close();check(!view.hasModuleSnapshot("rankings"),"Logout retained leaderboard data");
         ClientHubSession.rankingsChanged(generation,7);reply(snapshot);tick();check(sent.size()==before&&!view.hasModuleSnapshot("rankings"),"Late response repopulated a logged-out session");

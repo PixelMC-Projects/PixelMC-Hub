@@ -5,6 +5,7 @@ import com.sun.jna.Platform;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import com.sun.jna.win32.W32APIOptions;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
@@ -31,6 +32,7 @@ final class HubSystemMotion {
     // An unresolved initial read skips welcome without marking it seen. Failure restores local-only
     // behavior.
     private volatile boolean reduced = true;
+    private volatile boolean initialized;
     private volatile boolean openingGuard;
     private boolean pending;
     private long nextRead;
@@ -50,8 +52,14 @@ final class HubSystemMotion {
 
     synchronized boolean refreshForOpening(Runnable ready) {
         if (!pending && System.nanoTime() < nextRead) return true;
-        // Defer opening until this read completes. Repeated open requests share the latest
-        // callback.
+        if (initialized) {
+            // Reuse the last confirmed OS preference immediately and refresh in the background so
+            // Hub/WenZhou transitions never stall or drop when returning from in-world picking.
+            refresh();
+            return true;
+        }
+        // Defer opening until the initial OS read completes. Repeated open requests share the
+        // latest callback.
         openingGuard = true;
         openingReady = ready;
         refresh();
@@ -72,6 +80,7 @@ final class HubSystemMotion {
                     } finally {
                         Runnable ready;
                         synchronized (this) {
+                            initialized = true;
                             pending = false;
                             openingGuard = false;
                             nextRead = System.nanoTime() + 1_000_000_000L;

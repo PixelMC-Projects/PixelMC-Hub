@@ -3,16 +3,18 @@ package com.pixelmc.hub.client;
 
 import com.google.gson.JsonObject;
 import com.pixelmc.hub.client.ui.HubView;
-import com.pixelmc.hub.network.HubNetwork;
-import com.pixelmc.hub.network.HubProtocol;
-import com.pixelmc.hub.network.HubRequestQueue;
-import com.pixelmc.hub.network.HubRefreshGate;
-import com.pixelmc.hub.network.HubSyncCache;
 import com.pixelmc.hub.network.HubCalendarDelta;
 import com.pixelmc.hub.network.HubCommunityProtocol;
+import com.pixelmc.hub.network.HubNetwork;
+import com.pixelmc.hub.network.HubProtocol;
+import com.pixelmc.hub.network.HubRefreshGate;
+import com.pixelmc.hub.network.HubRequestQueue;
+import com.pixelmc.hub.network.HubSyncCache;
 import com.pixelmc.hub.network.HubUpdatesDelta;
-import java.util.*;
+
 import net.minecraft.client.Minecraft;
+
+import java.util.*;
 
 /**
  * Connection-owned data; hiding the panel never closes this session. Logout invalidates all
@@ -69,9 +71,12 @@ public final class ClientHubSession {
     private final Map<Long, Long> communityRequests = new HashMap<>();
     private long communityVersion;
     private boolean communityDirty;
+    private static final long RANKING_REOPEN_STALE_NS = 15_000_000_000L;
     private int rankingsDirty;
+    private int rankingsRetryOnOpen;
     private boolean rankingsWarmRetried;
     private final long[] rankingVersions = new long[3];
+    private final long[] rankingSyncedAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
     private final Map<Long, long[]> rankingRequests = new HashMap<>();
 
     private ClientHubSession(HubView view) {
@@ -179,6 +184,8 @@ public final class ClientHubSession {
             old.communityDirty = false;
             old.rankingRequests.clear();
             old.rankingsDirty = 0;
+            old.rankingsRetryOnOpen = 0;
+            Arrays.fill(old.rankingSyncedAt, Long.MIN_VALUE);
             old.queue.clear("updates");
             old.stationNotices = null;
             old.updatesMemory.clear();
@@ -208,6 +215,24 @@ public final class ClientHubSession {
         if (session == null) return;
         session.panelVisible = true;
         session.view.panelVisibility(true);
+        if (session.available.contains("rankings")) {
+            if (!session.view.hasModuleSnapshot("rankings")) {
+                session.rankingsWarmRetried = false;
+                session.rankingsRetryOnOpen = 0;
+            } else {
+                if (session.rankingsRetryOnOpen != 0) {
+                    session.rankingsDirty |= session.rankingsRetryOnOpen;
+                    session.rankingsRetryOnOpen = 0;
+                }
+                long now = session.nanoTime.getAsLong();
+                for (int index = 0; index < 3; index++) {
+                    if (session.rankingSyncedAt[index] == Long.MIN_VALUE
+                            || now - session.rankingSyncedAt[index] >= RANKING_REOPEN_STALE_NS) {
+                        session.rankingsDirty |= 1 << index;
+                    }
+                }
+            }
+        }
         if (!session.bridgeAvailable) return;
         if (session.available.isEmpty()) {
             if (!session.queue.reading("hub")) session.send("hub", "discover", new JsonObject());
@@ -299,17 +324,30 @@ public final class ClientHubSession {
         communityDirty = true;
     }
 
-    private void finishRanking(HubRequestQueue.Ticket ticket, long[] captured) {
+    private void finishRanking(HubRequestQueue.Ticket ticket, long[] captured, boolean succeeded) {
         if (!ticket.module().equals("rankings") || captured == null) return;
-        int mask =
-                ticket.action().equals("snapshot")
-                        ? 7
-                        : 1
-                                << List.of("food", "fortunes", "online")
-                                        .indexOf(ticket.payload().get("board").getAsString());
-        for (int index = 0; index < 3; index++)
-            if ((mask & (1 << index)) != 0 && captured[index] == rankingVersions[index])
-                rankingsDirty &= ~(1 << index);
+        int mask;
+        if (ticket.action().equals("snapshot")) {
+            mask = 7;
+        } else if (ticket.payload().has("board")) {
+            int idx =
+                    List.of("food", "fortunes", "online")
+                            .indexOf(ticket.payload().get("board").getAsString());
+            mask = idx >= 0 ? 1 << idx : 0;
+        } else {
+            mask = 0;
+        }
+        long now = nanoTime.getAsLong();
+        for (int index = 0; index < 3; index++) {
+            if ((mask & (1 << index)) == 0) continue;
+            if (captured[index] == rankingVersions[index]) rankingsDirty &= ~(1 << index);
+            if (succeeded) {
+                rankingsRetryOnOpen &= ~(1 << index);
+                rankingSyncedAt[index] = now;
+            } else {
+                rankingsRetryOnOpen |= 1 << index;
+            }
+        }
     }
 
     private void invalidate(String module) {
@@ -335,7 +373,7 @@ public final class ClientHubSession {
                 session.failStationNotices();
                 continue;
             }
-            session.finishRanking(p, session.rankingRequests.remove(p.id()));
+            session.finishRanking(p, session.rankingRequests.remove(p.id()), false);
             session.calendarBases.remove(p.id());
             session.updatesBases.remove(p.id());
             if (p.write()) session.view.pending(p.module(), false);
@@ -876,7 +914,7 @@ public final class ClientHubSession {
                 }
                 long[] captured = session.rankingRequests.remove(response.id());
                 if (failed != null) {
-                    session.finishRanking(failed, captured);
+                    session.finishRanking(failed, captured, false);
                     if (failed.write()) session.view.pending(failed.module(), false);
                     if (failed.module().equals("community")) {
                         if (failed.write()) session.failedCommunityWrite();
@@ -928,7 +966,7 @@ public final class ClientHubSession {
                         List.of("food", "fortunes", "online")
                                 .indexOf(ticket.payload().get("board").getAsString());
                 session.rankingsDirty |= 1 << index;
-            } else session.finishRanking(ticket, rankingVersion);
+            } else session.finishRanking(ticket, rankingVersion, false);
             if (module.equals("updates")) {
                 if (response.payload().contains("不可见")
                         || response.payload().contains("不存在")
@@ -1051,7 +1089,7 @@ public final class ClientHubSession {
             }
             session.view.acceptLive(module, action, result);
             if (module.equals("rankings") && (action.equals("snapshot") || action.equals("window")))
-                session.finishRanking(ticket, rankingVersion);
+                session.finishRanking(ticket, rankingVersion, true);
             if (module.equals("fortunes") && action.equals("calendar"))
                 session.rememberCalendar(result);
             if (module.equals("manager")) {
@@ -1105,7 +1143,7 @@ public final class ClientHubSession {
                                 }
                                 : "服务器已确认更新");
         } catch (RuntimeException invalid) {
-            session.finishRanking(ticket, rankingVersion);
+            session.finishRanking(ticket, rankingVersion, false);
             if (module.equals("community")) {
                 if (write) session.failedCommunityWrite();
                 session.view.communityFailure(action, "模块返回了无法读取的数据", ticket.payload());
