@@ -15,12 +15,20 @@ html[data-theme="dark"] .winter-title-case {
   --sill:#38483e; --tool-ink:#f0eddc; --field:#283b32; --field-line:#748576; --tab-ink:#233a30; --tab-fill:#c5d5b5;
 }
 .case-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 1px 12px; }
+.case-heading-meta { display:flex; align-items:center; gap:10px; }
+.case-demo-toast-btn {
+  display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 10px; border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--mail) 42%,var(--ledger-rule));
+  background:color-mix(in srgb,var(--folio) 84%,var(--mail) 10%);
+  color:var(--folio-ink); font-size:11px; font-weight:600; cursor:pointer;
+  transition:background .15s ease, transform .15s ease;
+}
+.case-demo-toast-btn:hover { background:color-mix(in srgb,var(--mail) 18%,var(--folio)); transform:translateY(-1px); }
 .album-foot-rule { position:relative; flex:1 1 0; min-height:0; overflow:hidden; display:grid; place-items:center; pointer-events:none; }
 .album-foot-rule>i { display:block; width:min(34%,210px); height:30px;
   background:color-mix(in srgb,var(--mail) 63%,var(--pine)); opacity:.72;
   mask:url("/assets/winter/title-brooch.png") center / contain no-repeat;
 }
-/* Preview mat: a single ink from the handbook, printed only behind the shell. */
 .preview-stage.winter-theme:has(.winter-title-case)::before,
 .preview-stage.winter-theme:has(.winter-title-case)::after {
   content:""; position:absolute; inset-inline:0; z-index:-1; pointer-events:none; background:var(--pine);
@@ -37,10 +45,10 @@ html[data-theme="dark"] .winter-title-case {
     linear-gradient(90deg,transparent,#0008 18%,#0007 75%,transparent) center bottom 8px / 93% 1px no-repeat;
 }
 .case-heading h1 { margin:0; color:var(--ink); font:700 25px/1.25 var(--poem); letter-spacing:.06em; }
-.case-heading>span { color:var(--muted); font-size:12px; }
+.case-heading-meta>span { color:var(--muted); font-size:12px; }
 .case-heading b { font-size:16px; color:var(--ink); }
 .album-binding {
-  --pin-row:clamp(73px,15.2cqh,115px);
+  --pin-row:clamp(73px,15.2cqh,112px);
   display:flex; flex:0 0 auto; flex-direction:column; overflow:hidden; border-radius:21px;
   background:var(--folio); box-shadow:0 2px 0 var(--ledger-rule),0 5px 10px -7px #171f16a3;
 }
@@ -56,7 +64,7 @@ html[data-theme="dark"] .winter-title-case {
   content:""; position:absolute; z-index:-1; inset:0;
   background:linear-gradient(90deg,var(--veil),color-mix(in srgb,var(--veil) 84%,transparent) 27%,transparent 62%);
 }
-.case-lid { display:flex; align-items:center; height:clamp(126px,28cqh,220px); }
+.case-lid { display:flex; align-items:center; height:clamp(122px,26cqh,204px); }
 .album-inscription { position:relative; display:flex; align-items:center; gap:clamp(12px,2.4cqw,26px); width:55%; padding:8px clamp(18px,4cqw,48px); color:var(--scene-ink); }
 .album-identity { display:grid; justify-items:start; min-width:0; gap:6px; }
 .album-preview-label { display:flex; align-items:center; gap:5px; color:var(--scene-sub); font-size:11px; letter-spacing:.08em; }
@@ -78,7 +86,7 @@ html[data-theme="dark"] .winter-title-case {
 .case-bar .search { max-width:200px; flex:1 1 95px; min-width:60px; height:32px; }
 .case-bar .album-sort { min-width:100px; height:32px; padding:5px 11px; }
 .winter-theme .page-titles .case-bar .segmented { padding:2px; gap:2px; border:1px solid var(--field-line); background:var(--field); border-radius:11px; }
-.winter-theme .page-titles .case-bar .segmented button { padding:5px 12px; font-size:12px; color:var(--tool-ink); background:transparent; box-shadow:none; }
+.winter-theme .page-titles .case-bar .segmented button { padding:5px 11px; font-size:12px; color:var(--tool-ink); background:transparent; box-shadow:none; }
 .winter-theme .page-titles .case-bar .segmented button.selected { font-weight:650; background:var(--tab-fill); color:var(--tab-ink); border-radius:8px; }
 .winter-theme .page-titles .case-bar .segmented button:enabled:hover:not(.selected) { background:var(--sill); }
 .winter-theme .page-titles .case-bar :is(.search,.album-sort) {
@@ -109,7 +117,9 @@ html[data-theme="dark"] .winter-title-case {
 }
 .winter-theme .page-titles .case-bar input { color:var(--tool-ink); }
 .winter-theme .page-titles .case-bar input::placeholder { color:var(--tool-ink); opacity:.8; }
-.album-spread { flex:1 0 auto; display:grid; grid-template-columns:minmax(0,1.46fr) minmax(0,1fr); }
+
+/* Fixed balanced spread height — switching ordinary ↔ limited NEVER shifts page height */
+.album-spread { flex:1 0 auto; display:grid; grid-template-columns:minmax(0,1.42fr) minmax(0,1.04fr); align-items:stretch; }
 .album-display {
   --pin-column-gap:12px;
   display:flex; flex-direction:column; position:relative; min-width:0; padding:8px clamp(12px,2cqw,23px) 0;
@@ -117,7 +127,7 @@ html[data-theme="dark"] .winter-title-case {
   box-shadow:inset -6px 0 12px -9px #071b10d9;
 }
 .case-pins {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(3,minmax(var(--pin-row),auto));
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(3,var(--pin-row));
   align-content:start; align-items:stretch; column-gap:var(--pin-column-gap); flex:1 0 auto;
 }
 .album-index { display:flex; flex-direction:row; flex:none; align-items:center; justify-content:space-between; gap:6px;
@@ -130,15 +140,35 @@ html[data-theme="dark"] .winter-title-case {
 .album-index button:enabled:hover { color:var(--gold); background:#ffffff0c; }
 .album-index button:disabled { opacity:.3; }
 .case-slot {
-  display:grid; grid-template-columns:auto minmax(0,auto); align-items:center; justify-content:center; text-align:left; gap:clamp(6px,1.2cqw,14px);
-  min-width:0; padding:9px 3px 9px 1px; border:0; background:transparent; color:inherit;
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; justify-content:start; text-align:left; gap:clamp(8px,1.25cqw,14px);
+  min-width:0; padding:7px 8px 7px 12px; border:0; background:transparent; color:inherit; cursor:pointer; position:relative;
 }
 .case-slot:nth-child(n+3) { border-top:1px solid var(--thread); }
-.album-pin-mount { position:relative; isolation:isolate; width:clamp(48px,min(8.9cqw,calc(var(--pin-row) - 20px)),93px); aspect-ratio:1; display:grid; place-items:center; }
+.case-slot.is-limited[data-edition-theme="vermilion"]::after {
+  content:""; position:absolute; inset:6px 2px; border-radius:12px; z-index:0; pointer-events:none;
+  background:linear-gradient(120deg,rgba(168,42,32,.34),rgba(168,42,32,.06) 72%,transparent);
+  border:1px solid rgba(242,190,115,.26);
+}
+.case-slot.is-limited[data-edition-theme="frost"]::after {
+  content:""; position:absolute; inset:6px 2px; border-radius:12px; z-index:0; pointer-events:none;
+  background:linear-gradient(120deg,rgba(82,148,184,.32),rgba(82,148,184,.06) 72%,transparent);
+  border:1px solid rgba(182,226,248,.28);
+}
+.case-slot.is-limited[data-edition-theme="starlight"]::after {
+  content:""; position:absolute; inset:6px 2px; border-radius:12px; z-index:0; pointer-events:none;
+  background:linear-gradient(120deg,rgba(32,42,78,.52),rgba(218,176,94,.08) 76%,transparent);
+  border:1px solid rgba(235,198,118,.3);
+}
+.case-slot > * { position:relative; z-index:1; }
+.album-pin-mount { position:relative; isolation:isolate; width:clamp(46px,min(8.4cqw,calc(var(--pin-row) - 18px)),82px); aspect-ratio:1; display:grid; place-items:center; }
 .album-pin-mount::before {
   content:""; position:absolute; z-index:-1; inset:3%; border-radius:50%;
   background:radial-gradient(ellipse at 56% 80%,#d7d4a725,transparent 68%),linear-gradient(155deg,#1c332b66,#62806b30);
   box-shadow:inset 0 1px 3px #10281f6a,0 1px 0 #e7e3b12b;
+}
+.case-slot.is-limited .album-pin-mount::before {
+  background:radial-gradient(ellipse at 50% 45%,#f4d78b45,transparent 72%),linear-gradient(145deg,#2a211d85,#c4944845);
+  box-shadow:inset 0 0 0 1.5px #f2d38a7a, inset 0 1px 4px #10281f70;
 }
 .case-slot[aria-pressed="true"] .album-pin-mount::before { outline:1px dashed var(--gold); outline-offset:2px; }
 .case-pin {
@@ -146,70 +176,366 @@ html[data-theme="dark"] .winter-title-case {
   filter:drop-shadow(0 2px 1px #10271c85); transition:transform .16s ease;
 }
 .case-pin-art { display:block; width:100%; height:100%; background:url("/assets/winter/title-pins.png") 0 0 / 400% 200% no-repeat; }
-.case-pin-fallback { display:grid; place-items:center; color:var(--baize-bottom); background:var(--gold); border-radius:50%; }
+.case-pin-fallback {
+  display:grid; place-items:center; color:var(--baize-bottom); background:var(--gold); border-radius:50%;
+  box-shadow:inset 0 0 0 2px #fff4cf80, 0 2px 4px #0b1b1466;
+}
+.case-pin-fallback svg { width:50%; height:50%; }
+.case-pin-fallback.is-edition-vermilion {
+  color:#fff4d8;
+  background:radial-gradient(circle at 32% 28%,#d84c3a,#7a1c17 78%);
+  box-shadow:inset 0 0 0 2px #f6d58b, inset 0 0 0 4px #5e1410, 0 3px 8px #2306057a;
+}
+.case-pin-fallback.is-edition-frost {
+  color:#f5fbff;
+  background:radial-gradient(circle at 32% 28%,#7cb6d4,#2b536e 78%);
+  box-shadow:inset 0 0 0 2px #dff4ff, inset 0 0 0 4px #1d3c52, 0 3px 8px #0a1b267a;
+}
+.case-pin-fallback.is-edition-starlight {
+  color:#fae09e;
+  background:radial-gradient(circle at 32% 28%,#3c4d7a,#181f36 78%);
+  box-shadow:inset 0 0 0 2px #ecc97b, inset 0 0 0 4px #111629, 0 3px 8px #070a1485;
+}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .case-slot:enabled:hover .case-pin { transform:rotate(-2.5deg); }
 }
 .case-slot.is-locked .case-pin { filter:saturate(.45) drop-shadow(0 2px 1px #10271c70); }
-.case-caption { display:grid; justify-items:start; align-content:center; min-width:0; gap:5px; }
-.case-title { font:700 clamp(15px,2cqw,21px)/1.28 var(--poem); color:#fff8de; overflow-wrap:anywhere; }
+.case-caption { display:grid; justify-items:start; align-content:center; min-width:0; gap:3px; }
+.case-title { font:700 clamp(15px,1.9cqw,20px)/1.25 var(--poem); color:#fff8de; overflow-wrap:anywhere; }
 .case-slot[aria-pressed="true"] .case-title { color:var(--gold); }
-.case-caption small { color:var(--thread-ink); font-size:11px; line-height:1.45; }
+.case-caption small { color:var(--thread-ink); font-size:11px; line-height:1.35; }
+.case-badges { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
 .case-caption em { display:flex; align-items:center; gap:3px; color:var(--gold); font-size:10px; font-style:normal; }
+.case-edition-pill {
+  display:inline-flex; align-items:center; gap:2px; padding:1px 6px; border-radius:999px;
+  font-size:9.5px; font-style:normal; font-weight:650; letter-spacing:.04em;
+  background:#edd08728; color:#fae5aa; border:1px solid #edd08777;
+}
+.case-slot[data-edition-theme="vermilion"] .case-edition-pill { background:#d44f3d44; color:#ffe0c2; border-color:#f6bd847a; }
+.case-slot[data-edition-theme="frost"] .case-edition-pill { background:#8cc2db38; color:#e6f7ff; border-color:#bde6fa77; }
+
+/* ====== Right Detail Folio (Bookplate Frame — Zero Height Stretch) ====== */
 .case-record {
-  display:flex; flex-direction:column; align-items:flex-start; min-width:0; position:relative;
-  padding:clamp(17px,2.6cqw,30px) clamp(19px,3cqw,36px) 16px;
-  isolation:isolate; background:var(--paper-grain),linear-gradient(90deg,color-mix(in srgb,var(--ledger-rule) 68%,var(--folio)),var(--folio) 18px);
+  --card-border:color-mix(in srgb,var(--ledger-rule) 72%,transparent);
+  --card-accent:color-mix(in srgb,var(--mail) 56%,var(--folio));
+  --ribbon-color:#844c40;
+  --ribbon-stripe:#eddec34d;
+  --seal-bg:#9b3c32;
+  --seal-ink:#fce9c8;
+  --watermark-color:var(--folio-sub);
+  display:flex; flex-direction:column; align-items:flex-start; min-width:0; position:relative; overflow:hidden;
+  padding:clamp(18px,2.5cqw,28px) clamp(20px,2.8cqw,34px) 16px;
+  isolation:isolate; background:var(--paper-grain),linear-gradient(90deg,color-mix(in srgb,var(--ledger-rule) 64%,var(--folio)),var(--folio) 18px);
   color:var(--folio-ink);
+  transition:background .25s ease, color .2s ease;
 }
 .case-record::before { content:""; position:absolute; top:0; bottom:0; left:5px; width:1px; background:var(--ledger-rule); opacity:.55; }
-.album-story { width:100%; overflow-wrap:anywhere; }
-.album-entry-heading { display:flex; align-items:center; min-height:clamp(45px,6.5cqw,65px); padding-right:clamp(50px,7.4cqw,82px); margin-bottom:10px; }
+
+/* Archival double-line bookplate border */
+.album-bookplate-frame {
+  position:absolute; inset:10px 12px 10px 16px; pointer-events:none; z-index:1;
+  border:1px solid var(--card-border); border-radius:8px;
+}
+.album-bookplate-frame::before {
+  content:""; position:absolute; inset:3px; border:1px solid color-mix(in srgb,var(--card-border) 55%,transparent); border-radius:5px;
+}
+.bp-corner { position:absolute; width:10px; height:10px; border-color:var(--card-accent); opacity:.58; }
+.bp-corner.tl { top:-1px; left:-1px; border-top:2px solid; border-left:2px solid; border-top-left-radius:4px; }
+.bp-corner.tr { top:-1px; right:-1px; border-top:2px solid; border-right:2px solid; border-top-right-radius:4px; }
+.bp-corner.bl { bottom:-1px; left:-1px; border-bottom:2px solid; border-left:2px solid; border-bottom-left-radius:4px; }
+.bp-corner.br { bottom:-1px; right:-1px; border-bottom:2px solid; border-right:2px solid; border-bottom-right-radius:4px; }
+
+/* Ornamental Watermark SVG (lives inside existing height — zero vertical bloat) */
+.edition-watermark {
+  position:absolute; right:14px; bottom:24px; width:220px; height:146px; z-index:0;
+  pointer-events:none; color:var(--watermark-color); opacity:.42;
+}
+
+/* ====== Full-Commitment Ceremonial Collector Materials (Unmistakable Visual Tier!) ====== */
+.case-record.is-limited-folio {
+  --card-border:color-mix(in srgb,var(--card-accent) 56%,transparent);
+}
+.case-record.is-limited-folio .bp-corner { width:16px; height:16px; opacity:.95; }
+.case-record.is-limited-folio .album-bookplate-frame {
+  box-shadow:inset 0 0 28px color-mix(in srgb,var(--card-accent) 16%,transparent);
+}
+
+/* 1) 洒金红宣 (Imperial Cinnabar-Lacquer & Hammered Gold-Leaf Folio) */
+.case-record[data-edition-theme="vermilion"] {
+  --folio:#6d1b19; --folio-ink:#fff2da; --folio-sub:#f0cca6; --ledger-rule:#b86b52;
+  --card-accent:#f3c874; --ribbon-color:#9e241b; --ribbon-stripe:#fce09b88;
+  --seal-bg:#c63727; --seal-ink:#fff1c9; --watermark-color:#f5ce7a;
+  background:
+    radial-gradient(circle at 14% 20%,#fae09d90 0 1.4px,transparent 2.2px),
+    radial-gradient(circle at 38% 12%,#f4c56a75 0 1.1px,transparent 2px),
+    radial-gradient(circle at 72% 34%,#fae09d80 0 1.3px,transparent 2.2px),
+    radial-gradient(circle at 26% 74%,#f4c56a7a 0 1.5px,transparent 2.3px),
+    radial-gradient(circle at 58% 82%,#fae09d70 0 1.2px,transparent 2px),
+    radial-gradient(circle at 88% 64%,#f4c56a75 0 1.3px,transparent 2.1px),
+    radial-gradient(ellipse at 88% 12%,rgba(247,172,72,.32),transparent 54%),
+    radial-gradient(ellipse at 10% 92%,rgba(196,52,36,.44),transparent 58%),
+    var(--paper-grain),
+    linear-gradient(145deg,#7e201d,#4d1111);
+}
+
+/* 2) 霜雪银笺 (Deep Glacier-Twilight Silver-Engraved Folio) */
+.case-record[data-edition-theme="frost"] {
+  --folio:#1b3648; --folio-ink:#edf8ff; --folio-sub:#b9d8ea; --ledger-rule:#5f8aa6;
+  --card-accent:#b7e5fc; --ribbon-color:#2c5670; --ribbon-stripe:#eaf8ff88;
+  --seal-bg:#386b8a; --seal-ink:#f2fbff; --watermark-color:#bce8ff;
+  background:
+    radial-gradient(circle at 16% 24%,#ffffffa8 0 1.3px,transparent 2.2px),
+    radial-gradient(circle at 64% 18%,#c8eeff88 0 1.5px,transparent 2.4px),
+    radial-gradient(circle at 82% 44%,#ffffff88 0 1.2px,transparent 2px),
+    radial-gradient(circle at 30% 76%,#c8eeff7a 0 1.4px,transparent 2.2px),
+    radial-gradient(circle at 74% 86%,#ffffff80 0 1.1px,transparent 2px),
+    radial-gradient(ellipse at 86% 10%,rgba(154,218,248,.28),transparent 54%),
+    radial-gradient(ellipse at 12% 90%,rgba(54,114,152,.36),transparent 58%),
+    var(--paper-grain),
+    linear-gradient(145deg,#214157,#122636);
+}
+
+/* 3) 鎏金星夜 (Velvet-Indigo Celestial Gold-Foil Folio) */
+.case-record[data-edition-theme="starlight"] {
+  --folio:#1c233a; --folio-ink:#f8ecd3; --folio-sub:#c6c9df; --ledger-rule:#5c6588;
+  --card-accent:#ecc674; --ribbon-color:#8a6a2e; --ribbon-stripe:#fce5ac85;
+  --seal-bg:#9c7834; --seal-ink:#fff3d2; --watermark-color:#f0cc7c;
+  background:
+    radial-gradient(circle at 16% 18%,#fce4a895 0 1.3px,transparent 2.1px),
+    radial-gradient(circle at 62% 24%,#ffffff7e 0 1px,transparent 1.8px),
+    radial-gradient(circle at 84% 48%,#fce4a885 0 1.4px,transparent 2.2px),
+    radial-gradient(circle at 34% 76%,#ffffff68 0 1px,transparent 1.8px),
+    radial-gradient(circle at 72% 84%,#fce4a87a 0 1.2px,transparent 2px),
+    radial-gradient(ellipse at 86% 12%,rgba(232,192,108,.26),transparent 55%),
+    radial-gradient(ellipse at 14% 92%,rgba(86,112,184,.28),transparent 58%),
+    var(--paper-grain),
+    linear-gradient(145deg,#242e4a,#13182b);
+}
+
+/* Unified high-contrast inner ticket & buttons across ALL 3 deep ceremonial folios */
+.case-record.is-limited-folio .album-acquisition {
+  background:rgba(12,14,22,.34);
+  border-color:color-mix(in srgb,var(--card-accent) 36%,transparent);
+}
+.case-record.is-limited-folio .album-ticket-stub { color:var(--card-accent); border-left-color:color-mix(in srgb,var(--card-accent) 42%,transparent); }
+.case-record.is-limited-folio .album-ticket-stub::before,
+.case-record.is-limited-folio .album-ticket-stub::after { background:var(--folio); }
+.case-record.is-limited-folio .album-edition-tag {
+  color:#1e1612; background:var(--card-accent);
+}
+.case-record.is-limited-folio .case-action .btn {
+  background:var(--folio-ink); color:#1e1a18; border-color:var(--card-accent); font-weight:650;
+}
+.case-record.is-limited-folio .case-action .btn.equipped-btn {
+  background:rgba(255,255,255,.14); color:var(--folio-ink); border-color:color-mix(in srgb,var(--card-accent) 55%,transparent);
+}
+.case-record.is-limited-folio .album-visibility-pill {
+  background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.26); color:var(--folio-ink);
+}
+.case-record.is-limited-folio .album-visibility-pill:hover { background:rgba(255,255,255,.22); }
+
+/* ====== Distinct Signature Animations for Each Ceremonial Edition ====== */
+.album-edition-fx {
+  position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden;
+}
+.edition-fx-sweep { position:absolute; inset:-10%; opacity:0; }
+.edition-fx-spark { position:absolute; border-radius:50%; opacity:0; }
+
+/* 1) 洒金红宣: Warm Gold-Leaf Bloom + Rising Lantern Embers */
+.album-edition-fx.is-vermilion .edition-fx-sweep {
+  background:linear-gradient(122deg,transparent 28%,rgba(255,212,118,.12) 42%,rgba(255,232,166,.46) 50%,rgba(255,196,92,.14) 58%,transparent 72%);
+  transform:translateX(-115%);
+}
+.album-edition-fx.is-vermilion .edition-fx-spark {
+  width:5px; height:5px; background:radial-gradient(circle,#fff2c2,#f2b84b 70%,transparent);
+  box-shadow:0 0 8px rgba(255,214,116,.85);
+}
+.album-edition-fx.is-vermilion .s1 { left:18%; bottom:16%; }
+.album-edition-fx.is-vermilion .s2 { left:44%; bottom:24%; width:4px; height:4px; }
+.album-edition-fx.is-vermilion .s3 { left:74%; bottom:18%; width:6px; height:6px; }
+.album-edition-fx.is-vermilion .s4 { left:84%; bottom:38%; width:4px; height:4px; }
+
+/* 2) 霜雪银笺: Crisp Prismatic Ice-Refraction Double Band + Crystalline Twinkle */
+.album-edition-fx.is-frost .edition-fx-sweep {
+  background:linear-gradient(110deg,transparent 24%,rgba(195,238,255,.46) 44%,rgba(255,255,255,.62) 48%,transparent 52%,rgba(165,226,255,.32) 56%,transparent 66%);
+  transform:translateX(-115%);
+}
+.album-edition-fx.is-frost .edition-fx-spark {
+  width:10px; height:10px; border-radius:0;
+  background:
+    linear-gradient(#ffffff,#ffffff) center / 1.5px 100% no-repeat,
+    linear-gradient(#ffffff,#ffffff) center / 100% 1.5px no-repeat,
+    radial-gradient(circle,rgba(205,244,255,.9),transparent 70%);
+}
+.album-edition-fx.is-frost .s1 { left:14%; top:24%; }
+.album-edition-fx.is-frost .s2 { right:26%; top:32%; width:12px; height:12px; }
+.album-edition-fx.is-frost .s3 { left:62%; bottom:28%; width:9px; height:9px; }
+.album-edition-fx.is-frost .s4 { right:14%; bottom:42%; width:11px; height:11px; }
+
+/* 3) 鎏金星夜: Diagonal Gold Foil Sweep + Twinkling Star Points */
+.album-edition-fx.is-starlight .edition-fx-sweep {
+  background:linear-gradient(116deg,transparent 30%,rgba(255,240,196,.42) 49%,transparent 65%);
+  transform:translateX(-115%);
+}
+.album-edition-fx.is-starlight .edition-fx-spark {
+  width:8px; height:8px; border-radius:0;
+  background:
+    linear-gradient(#ffefc0,#ffefc0) center / 1.4px 100% no-repeat,
+    linear-gradient(#ffefc0,#ffefc0) center / 100% 1.4px no-repeat,
+    radial-gradient(circle,rgba(247,212,126,.88),transparent 72%);
+}
+.album-edition-fx.is-starlight .s1 { left:20%; top:22%; }
+.album-edition-fx.is-starlight .s2 { right:22%; top:28%; width:11px; height:11px; }
+.album-edition-fx.is-starlight .s3 { left:54%; bottom:30%; width:9px; height:9px; }
+.album-edition-fx.is-starlight .s4 { right:18%; bottom:26%; width:7px; height:7px; }
+
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="reduced"]) .album-edition-fx .edition-fx-sweep {
+    animation:edition-sweep 1.1s cubic-bezier(.22,1,.36,1) .04s forwards;
+  }
+  :root:not([data-motion="reduced"]) .album-edition-fx.is-vermilion .edition-fx-spark {
+    animation:ember-rise 1.6s ease-out forwards;
+  }
+  :root:not([data-motion="reduced"]) .album-edition-fx.is-frost .edition-fx-spark {
+    animation:frost-glint 1.35s ease-in-out forwards;
+  }
+  :root:not([data-motion="reduced"]) .album-edition-fx.is-starlight .edition-fx-spark {
+    animation:star-twinkle 1.45s ease-in-out forwards;
+  }
+  :root:not([data-motion="reduced"]) .album-edition-fx .s2 { animation-delay:.16s; }
+  :root:not([data-motion="reduced"]) .album-edition-fx .s3 { animation-delay:.28s; }
+  :root:not([data-motion="reduced"]) .album-edition-fx .s4 { animation-delay:.38s; }
+}
+@keyframes edition-sweep {
+  0% { opacity:0; transform:translateX(-115%); }
+  22% { opacity:1; }
+  100% { opacity:0; transform:translateX(115%); }
+}
+@keyframes ember-rise {
+  0% { opacity:0; transform:translateY(14px) scale(.5); }
+  28% { opacity:.95; transform:translateY(-6px) scale(1.1); }
+  100% { opacity:0; transform:translateY(-42px) scale(.4); }
+}
+@keyframes frost-glint {
+  0% { opacity:0; transform:scale(.3) rotate(0deg); }
+  38% { opacity:.95; transform:scale(1.18) rotate(45deg); }
+  100% { opacity:0; transform:scale(.55) rotate(90deg); }
+}
+@keyframes star-twinkle {
+  0% { opacity:0; transform:scale(.35); }
+  40% { opacity:.95; transform:scale(1.22); }
+  72% { opacity:.35; transform:scale(.85); }
+  100% { opacity:0; transform:scale(.45); }
+}
+
+.album-story { position:relative; z-index:2; width:100%; overflow-wrap:anywhere; }
+.album-entry-heading { display:flex; align-items:center; min-height:clamp(44px,6.2cqw,62px); padding-right:clamp(54px,7.4cqw,82px); margin-bottom:8px; }
 .album-entry-name { min-width:0; }
-.album-entry-pin { --medal-size:clamp(42px,6.5cqw,65px); position:absolute; inset:0 clamp(19px,3cqw,36px) auto auto;
+.album-entry-pin { --medal-size:clamp(42px,6.2cqw,62px); position:absolute; inset:-6px 0 auto auto;
   isolation:isolate; display:grid; place-items:end center; width:var(--medal-size); height:calc(var(--medal-size) + 20px);
   transform-origin:50% 0; pointer-events:none;
 }
-.album-entry-pin::before { content:""; position:absolute; z-index:-1; width:45%; top:0; bottom:18%;
-  background:repeating-linear-gradient(90deg,transparent 0 3px,#eddec34d 3px 4px,transparent 4px 7px) left / 7px 100% no-repeat,
-    repeating-linear-gradient(90deg,transparent 0 3px,#eddec34d 3px 4px,transparent 4px 7px) right / 7px 100% no-repeat,#844c40;
+.album-entry-pin::before { content:""; position:absolute; z-index:-1; width:45%; top:-16px; bottom:18%;
+  background:repeating-linear-gradient(90deg,transparent 0 3px,var(--ribbon-stripe) 3px 4px,transparent 4px 7px) left / 7px 100% no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 3px,var(--ribbon-stripe) 3px 4px,transparent 4px 7px) right / 7px 100% no-repeat,var(--ribbon-color);
   clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);
 }
-.album-entry-pin .case-pin { width:100%; filter:drop-shadow(0 2px 1px #162a1c38); }
-.album-provenance { display:flex; align-items:center; gap:5px; color:var(--folio-sub); font-size:11px; letter-spacing:.04em; }
-.album-provenance i { font-style:normal; }
-.album-story h2 { margin:5px 0 8px; font:700 clamp(23px,3cqw,32px)/1.3 var(--poem); letter-spacing:.055em; }
-.album-description { position:relative; margin:0; padding-left:12px; border-left:2px solid color-mix(in srgb,var(--mail) 56%,var(--folio)); font:500 clamp(14px,1.72cqw,17px)/1.75 var(--poem); color:var(--folio-ink); }
-.album-acquisition { display:flex; align-items:stretch; margin:16px 0 5px; color:var(--folio-ink); border-radius:6px; corner-shape:superellipse(1.35);
-  border-block:1px solid color-mix(in srgb,var(--ledger-rule) 72%,transparent);
-  background:linear-gradient(100deg,color-mix(in srgb,var(--ledger-rule) 23%,var(--folio)),color-mix(in srgb,var(--ledger-rule) 12%,var(--folio)));
+.album-entry-pin .case-pin { width:100%; filter:drop-shadow(0 2px 2px #162a1c48); }
+.album-provenance { display:flex; align-items:center; flex-wrap:wrap; gap:5px; color:var(--folio-sub); font-size:11px; letter-spacing:.04em; }
+.album-edition-tag {
+  margin-left:3px; padding:1px 7px; border-radius:999px; font-style:normal; font-size:10px; font-weight:650;
+  color:var(--seal-ink); background:var(--card-accent); letter-spacing:.05em;
 }
-.album-ticket-copy { flex:1; min-width:0; align-self:center; padding:11px 12px; }
-.album-acquisition h3 { margin:0 0 5px; font-size:11px; color:var(--folio-sub); letter-spacing:.1em; }
-.case-condition { margin:0; color:var(--folio-ink); font-size:13px; line-height:1.55; }
+.album-story h2 { margin:5px 0 4px; font:700 clamp(22px,2.9cqw,31px)/1.28 var(--poem); letter-spacing:.055em; }
+.album-description { position:relative; margin:8px 0 0; padding-left:12px; border-left:2px solid var(--card-accent); font:500 clamp(13.5px,1.6cqw,16px)/1.7 var(--poem); color:var(--folio-ink); }
+.album-acquisition { display:flex; align-items:stretch; margin:14px 0 6px; color:var(--folio-ink); border-radius:8px; corner-shape:superellipse(1.35);
+  border:1px solid color-mix(in srgb,var(--ledger-rule) 65%,transparent);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--ledger-rule) 22%,var(--folio)),color-mix(in srgb,var(--ledger-rule) 10%,var(--folio)));
+}
+.album-ticket-copy { flex:1; min-width:0; align-self:center; padding:10px 12px; }
+.album-acquisition h3 { margin:0 0 4px; font-size:11px; color:var(--folio-sub); letter-spacing:.1em; }
+.case-condition { margin:0; color:var(--folio-ink); font-size:12.5px; line-height:1.5; }
+.album-holder-meta { display:flex; align-items:center; gap:5px; margin-top:6px; font-size:11px; color:var(--folio-sub); }
 .album-ticket-stub { position:relative; flex:0 0 auto; display:grid; place-content:center; justify-items:center; gap:2px;
-  min-width:66px; padding:8px; border-left:1px dashed var(--ledger-rule); color:var(--mail-ink);
+  min-width:74px; padding:8px 10px; border-left:1px dashed var(--ledger-rule); color:var(--mail-ink);
 }
 .album-ticket-stub::before,.album-ticket-stub::after { content:""; position:absolute; left:-4px; width:7px; height:7px; border-radius:50%; background:var(--folio); }
 .album-ticket-stub::before { top:-4px; } .album-ticket-stub::after { bottom:-4px; }
-.album-ticket-stub time { display:grid; justify-items:center; line-height:1.15; font-variant-numeric:tabular-nums; }
-.album-ticket-stub small,.album-ticket-stub span { font-size:10px; letter-spacing:.09em; }
-.album-ticket-stub strong { font:650 19px/1.2 Georgia,serif; }
-.album-endpiece { display:flex; align-items:center; gap:6px; align-self:stretch; margin:auto -12px 0 0; padding-top:8px; }
-.album-settings { display:flex; align-items:center; flex:none; gap:3px; }
-.album-etching { display:block; flex:1 1 auto; min-width:0; max-width:196px; margin-left:auto; aspect-ratio:180 / 74;
-  background:var(--folio-sub); opacity:.69; mask-image:url("/assets/winter/title-etchings.png"); mask-size:400% 200%; mask-repeat:no-repeat;
+.album-serial { font:650 9.5px/1.1 ui-monospace,monospace; letter-spacing:.06em; font-style:normal; color:var(--card-accent); margin-bottom:2px; }
+.album-ticket-stub time { display:grid; justify-items:center; line-height:1.12; font-variant-numeric:tabular-nums; }
+.album-ticket-stub small,.album-ticket-stub span { font-size:10px; letter-spacing:.08em; }
+.album-ticket-stub strong { font:650 18px/1.18 Georgia,serif; }
+
+.album-lower-stage {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin-top:12px; padding-top:11px;
+  border-top:1px dashed color-mix(in srgb,var(--ledger-rule) 62%,transparent);
 }
-.winter-title-case .case-action .btn { min-height:32px; height:auto; padding:6px 11px; font-size:12px; }
-.album-visibility { display:grid; place-items:center; width:34px; height:34px; padding:0; color:var(--folio-sub); border:0; background:transparent; border-radius:10px; }
-.album-visibility:hover { background:color-mix(in srgb,var(--folio-sub) 10%,transparent); color:var(--folio-ink); }
+.album-fellows { flex:1; min-width:0; display:grid; gap:6px; }
+.album-fellows-head { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:10.5px; color:var(--folio-sub); }
+.album-fellows-head span { display:inline-flex; align-items:center; gap:4px; font-weight:600; letter-spacing:.05em; }
+.album-fellows-head small { font-size:10px; opacity:.78; }
+.album-fellows-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.album-fellow-avatars { display:flex; align-items:center; gap:5px; flex:none; }
+.album-fellow-btn {
+  position:relative; width:24px; height:24px; padding:0; border-radius:6px;
+  border:1.5px solid var(--folio); background:color-mix(in srgb,var(--ledger-rule) 28%,var(--folio));
+  display:block; cursor:pointer; overflow:hidden; flex:none;
+  transition:transform .14s ease, border-color .14s ease;
+}
+.album-fellow-btn:hover { transform:translateY(-2px) scale(1.06); border-color:var(--card-accent); }
+.album-fellow-btn .updates-avatar-2d {
+  display:block; width:100%; height:100%; border-radius:0; pointer-events:none;
+}
+.album-fellow-btn .updates-avatar-2d img {
+  display:block; width:100%; height:100%; object-fit:cover; image-rendering:pixelated;
+}
+.album-fellows-summary { font-size:11.5px; color:var(--folio-sub); line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.album-fellows-summary b { color:var(--folio-ink); font-weight:600; }
+.case-record.is-limited-folio .album-lower-stage {
+  border-top-color:color-mix(in srgb,var(--card-accent) 34%,transparent);
+}
+.case-record.is-limited-folio .album-fellow-btn {
+  border-color:color-mix(in srgb,var(--card-accent) 55%,var(--folio));
+  background:rgba(12,14,22,.42);
+}
+
+.album-endpiece { position:relative; z-index:2; display:flex; align-items:center; align-self:stretch; margin:auto 0 0; padding-top:10px; }
+.album-settings { display:flex; align-items:center; flex-wrap:nowrap; gap:6px; width:100%; }
+.album-settings .case-action { flex:0 0 auto; }
+.album-etching { display:block; flex:none; width:96px; aspect-ratio:180 / 74;
+  background:var(--folio-sub); opacity:.52; mask-image:url("/assets/winter/title-etchings.png"); mask-size:400% 200%; mask-repeat:no-repeat;
+}
+
+/* Sculpted Embossed Wax Seal for Limited Edition Titles */
+.album-wax-seal {
+  flex:none; width:54px; height:54px; border-radius:50%; display:grid; place-items:center;
+  background:radial-gradient(circle at 32% 28%,color-mix(in srgb,var(--seal-bg) 72%,#ffffff),var(--seal-bg) 66%,color-mix(in srgb,var(--seal-bg) 66%,#000));
+  box-shadow:inset 0 2px 4px rgba(255,255,255,.32), inset 0 -2px 5px rgba(0,0,0,.42), 0 5px 14px rgba(0,0,0,.35);
+  transform:rotate(-8deg);
+}
+.wax-seal-ring {
+  width:41px; height:41px; border-radius:50%; border:1.5px solid color-mix(in srgb,var(--seal-ink) 70%,transparent);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  color:var(--seal-ink); font:700 10px/1.15 var(--poem); letter-spacing:.12em;
+}
+
+.winter-title-case .case-action .btn { min-height:32px; height:32px; padding:0 12px; font-size:12px; white-space:nowrap; }
+.album-visibility-pill {
+  display:inline-flex; align-items:center; gap:4px; height:32px; padding:0 9px; border-radius:9px; white-space:nowrap; flex:0 0 auto;
+  border:1px solid color-mix(in srgb,var(--ledger-rule) 85%,transparent);
+  background:color-mix(in srgb,var(--folio) 75%,transparent);
+  color:var(--folio-ink); font-size:11.5px; font-weight:500; cursor:pointer;
+  transition:background .15s ease, border-color .15s ease;
+}
+.album-visibility-pill:hover { background:color-mix(in srgb,var(--folio-sub) 12%,var(--folio)); }
+.album-visibility-pill[aria-checked="false"] { color:var(--folio-sub); opacity:.85; }
 .album-book .empty-state { flex:1 0 auto; justify-content:center; margin:0; padding:35px 18px; }
-/* One contour clips the illustrated cover and both leaves. Round pin mounts keep their circular silhouette. */
 @supports (corner-shape:superellipse(1.35)) {
   .winter-title-case :is(.album-binding,button,select,.search,.segmented,.empty-state) { corner-shape:superellipse(1.35); }
 }
 @keyframes album-ink { from {opacity:.38; transform:translateY(4px)} to {opacity:1; transform:none} }
-@keyframes album-impress { from {opacity:.6; transform:scale(1.12) rotate(-4deg)} to {opacity:1; transform:none} }
+@keyframes album-impress { from {opacity:.45; transform:scale(1.22) rotate(-14deg)} to {opacity:1; transform:rotate(-8deg)} }
 @keyframes album-ribbon {
   0% { transform:rotate(-8deg) scaleY(.92); }
   46% { transform:rotate(4deg) scaleY(1.01); }
@@ -221,7 +547,8 @@ html[data-theme="dark"] .winter-title-case {
   :root:not([data-motion="reduced"]) .winter-title-case .album-acquisition { animation-delay:35ms; }
   :root:not([data-motion="reduced"]) .case-bar .album-sort:open::picker(select) { animation:album-ink .14s ease-out both; }
   :root:not([data-motion="reduced"]) .winter-title-case .album-entry-pin { animation:album-ribbon .48s ease-out both; }
-  :root:not([data-motion="reduced"]) .winter-title-case :is(.album-preview-label svg,.album-visibility svg,.case-caption em) { animation:album-impress .23s ease-out backwards; }
+  :root:not([data-motion="reduced"]) .winter-title-case .album-wax-seal { animation:album-impress .36s cubic-bezier(.22,1,.36,1) .05s backwards; }
+  :root:not([data-motion="reduced"]) .winter-title-case :is(.album-preview-label svg,.album-visibility-pill svg,.case-caption em) { animation:album-ink .2s ease-out backwards; }
 }
 @media (prefers-reduced-motion:reduce) { .case-pin { transition:none; } }
 :root[data-motion="reduced"] .case-slot .case-pin { transition:none; transform:none; }

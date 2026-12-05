@@ -116,7 +116,15 @@ public final class HubScreen extends Screen {
                     panelScale,
                     false,
                     !view.reducedMotion(),
-                    draw -> view.render(draw, localX, localY, System.nanoTime()));
+                    draw -> {
+                        view.render(draw, localX, localY, System.nanoTime());
+                        HubTitleUnlockBanner.renderInsideHub(
+                                draw,
+                                -panelX / panelScale,
+                                -panelY / panelScale,
+                                framebufferWidth / panelScale,
+                                framebufferHeight / panelScale);
+                    });
             updateCursor(view.pointerCursor());
             if (firstFrame) {
                 firstFrame = false;

@@ -4,6 +4,7 @@ package com.pixelmc.hub.client.ui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,8 @@ final class HubData {
             boolean underline,
             boolean strike) {}
 
+    record FellowCollector(String playerId, String name) {}
+
     record Title(
             String id,
             String name,
@@ -40,7 +43,65 @@ final class HubData {
             int rarityColor,
             boolean publicDisplay,
             List<Glyph> glyphs,
-            long acquiredAt) {
+            long acquiredAt,
+            String edition,
+            String editionLabel,
+            String editionTag,
+            String editionSubtitle,
+            String editionSeal,
+            int holders,
+            int serial,
+            List<FellowCollector> fellowCollectors,
+            boolean retired) {
+        boolean isLimited() {
+            return "vermilion".equals(edition)
+                    || "frost".equals(edition)
+                    || "starlight".equals(edition);
+        }
+
+        Title(
+                String id,
+                String name,
+                String icon,
+                String category,
+                String rarity,
+                boolean owned,
+                String date,
+                String description,
+                String condition,
+                int color,
+                int light,
+                int rarityColor,
+                boolean publicDisplay,
+                List<Glyph> glyphs,
+                long acquiredAt) {
+            this(
+                    id,
+                    name,
+                    icon,
+                    category,
+                    rarity,
+                    owned,
+                    date,
+                    description,
+                    condition,
+                    color,
+                    light,
+                    rarityColor,
+                    publicDisplay,
+                    glyphs,
+                    acquiredAt,
+                    "none",
+                    "",
+                    "",
+                    "",
+                    "",
+                    0,
+                    0,
+                    List.of(),
+                    false);
+        }
+
         Title(
                 String id,
                 String name,
@@ -68,7 +129,64 @@ final class HubData {
                     color,
                     true,
                     List.of(),
-                    0);
+                    0,
+                    "none",
+                    "",
+                    "",
+                    "",
+                    "",
+                    0,
+                    0,
+                    List.of(),
+                    false);
+        }
+
+        Title(
+                String id,
+                String name,
+                String icon,
+                String category,
+                String rarity,
+                boolean owned,
+                String date,
+                String description,
+                String condition,
+                int color,
+                int light,
+                String edition,
+                String editionLabel,
+                String editionTag,
+                String editionSubtitle,
+                String editionSeal,
+                int holders,
+                int serial,
+                List<FellowCollector> fellowCollectors,
+                boolean retired) {
+            this(
+                    id,
+                    name,
+                    icon,
+                    category,
+                    rarity,
+                    owned,
+                    date,
+                    description,
+                    condition,
+                    color,
+                    light,
+                    color,
+                    true,
+                    List.of(),
+                    0,
+                    edition,
+                    editionLabel,
+                    editionTag,
+                    editionSubtitle,
+                    editionSeal,
+                    holders,
+                    serial,
+                    fellowCollectors,
+                    retired);
         }
     }
 
@@ -107,8 +225,78 @@ final class HubData {
                 .toList();
     }
 
+    private static final List<FellowCollector> DEMO_FELLOWS =
+            List.of(
+                    new FellowCollector("00000000-0000-4000-8000-000000000002", "RiverLantern"),
+                    new FellowCollector("00000000-0000-4000-8000-000000000003", "橙色方块"),
+                    new FellowCollector("00000000-0000-4000-8000-000000000004", "星野阿茶"),
+                    new FellowCollector("00000000-0000-4000-8000-000000000005", "青石桥"));
+
     static final List<Title> TITLES =
             List.of(
+                    new Title(
+                            "spring-2027",
+                            "岁首守灯",
+                            "lantern",
+                            "节日限定",
+                            "典藏",
+                            true,
+                            "2027/01/28",
+                            "除夕夜灯火未歇，与诸位在香草纪元共迎新岁，愿来日长明。",
+                            "2027 除夕新春活动限时领取（已绝版）。",
+                            0xffc83b2b,
+                            0xfffdf1e2,
+                            "vermilion",
+                            "洒金红宣",
+                            "节日绝版",
+                            "2027 新春特装",
+                            "岁禧典藏",
+                            18,
+                            4,
+                            DEMO_FELLOWS,
+                            true),
+                    new Title(
+                            "newyear-2027",
+                            "踏雪逢春",
+                            "snow",
+                            "元旦纪念",
+                            "典藏",
+                            true,
+                            "2027/01/01",
+                            "踏过初雪赴新程，愿这一年的每一次上线，都有清风与故人。",
+                            "2027 元旦跨年活动限时领取（已绝版）。",
+                            0xff5c8fb0,
+                            0xffeaf6fd,
+                            "frost",
+                            "霜雪银笺",
+                            "跨年限定",
+                            "2027 元旦特装",
+                            "冬驿留印",
+                            24,
+                            7,
+                            DEMO_FELLOWS.subList(0, 3),
+                            true),
+                    new Title(
+                            "anniversary-1",
+                            "一载星霜",
+                            "crest",
+                            "周年纪念",
+                            "典藏",
+                            true,
+                            "2026/12/20",
+                            "三百六十五日昼夜轮转，谢谢你陪香草纪元走过第一程。",
+                            "香草纪元一周年庆典限时领取（已绝版）。",
+                            0xffd6b368,
+                            0xfffbf4df,
+                            "starlight",
+                            "鎏金星夜",
+                            "周年典藏",
+                            "一周年特装",
+                            "周年铭印",
+                            12,
+                            2,
+                            DEMO_FELLOWS.subList(0, 2),
+                            true),
                     new Title(
                             "dew",
                             "朝露行者",
@@ -120,7 +308,16 @@ final class HubData {
                             "晨露未晞，旅途初明。送给认真走过每一段旅程的你。",
                             "在香草纪元累计游玩 100 小时。",
                             0xff63b69d,
-                            0xffd8f4e9),
+                            0xffd8f4e9,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            16,
+                            3,
+                            DEMO_FELLOWS.subList(0, 3),
+                            false),
                     new Title(
                             "mountain",
                             "山野来客",
@@ -132,7 +329,16 @@ final class HubData {
                             "山川不问来处，风与草木皆是新朋友。",
                             "第一次踏入香草纪元。",
                             0xff77a9cc,
-                            0xffdcedfc),
+                            0xffdcedfc,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            42,
+                            9,
+                            DEMO_FELLOWS,
+                            false),
                     new Title(
                             "star",
                             "拾星之人",
@@ -144,7 +350,16 @@ final class HubData {
                             "把偶然遇见的微光，收成属于自己的一片星河。",
                             "参与「星夜漫游」服务器活动。",
                             0xffb093e0,
-                            0xffede1ff),
+                            0xffede1ff,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            11,
+                            5,
+                            DEMO_FELLOWS.subList(0, 2),
+                            false),
                     new Title(
                             "wood",
                             "林间筑梦",
@@ -156,7 +371,16 @@ final class HubData {
                             "一木一石，筑起日常；一窗一灯，等候归人。",
                             "参与服务器公共建筑共建。",
                             0xffd5a178,
-                            0xfff7e5d3),
+                            0xfff7e5d3,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            14,
+                            6,
+                            DEMO_FELLOWS.subList(1, 3),
+                            false),
                     new Title(
                             "moon",
                             "月下听风",
@@ -168,7 +392,16 @@ final class HubData {
                             "留一盏灯，听一夜风，也把此刻留在旅途中。",
                             "参与「秋夜相聚」服务器活动。",
                             0xff9b8cdb,
-                            0xffe9e3ff),
+                            0xffe9e3ff,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            9,
+                            4,
+                            DEMO_FELLOWS.subList(0, 2),
+                            false),
                     new Title(
                             "harvest",
                             "丰收时节",
@@ -180,7 +413,16 @@ final class HubData {
                             "播种的日子已有回响，满怀收获，赴下一程。",
                             "完成第一季社区农场收获。",
                             0xffd0ae4f,
-                            0xfffaf0ca),
+                            0xfffaf0ca,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            19,
+                            8,
+                            DEMO_FELLOWS.subList(0, 2),
+                            false),
                     new Title(
                             "dawn",
                             "曙光同行",
@@ -192,7 +434,16 @@ final class HubData {
                             "长路漫漫，总有人与你一同迎接曙光。",
                             "在香草纪元累计游玩 300 小时。",
                             0xffdf9c79,
-                            0xffffe7da),
+                            0xffffe7da,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            5,
+                            0,
+                            DEMO_FELLOWS.subList(0, 2),
+                            false),
                     new Title(
                             "cloud",
                             "云外归客",
@@ -204,7 +455,37 @@ final class HubData {
                             "行过远山与流云，仍记得回家的路。",
                             "参与后续开放的探索活动。",
                             0xff91a5cb,
-                            0xffe6edfb));
+                            0xffe6edfb,
+                            "none",
+                            "",
+                            "",
+                            "",
+                            "",
+                            0,
+                            0,
+                            List.of(),
+                            false),
+                    new Title(
+                            "midautumn-2025",
+                            "桂影长明",
+                            "moon",
+                            "节日限定",
+                            "典藏",
+                            false,
+                            "",
+                            "往年仲秋提灯赏月留念，仅在当年活动期间发放。",
+                            "2025 中秋限时活动（已绝版）。",
+                            0xffc83b2b,
+                            0xfffdf1e2,
+                            "vermilion",
+                            "洒金红宣",
+                            "节日绝版",
+                            "2025 中秋特装",
+                            "桂影留印",
+                            6,
+                            0,
+                            List.of(),
+                            true));
     final Map<Integer, Fortune> fortunes = new LinkedHashMap<>();
     final Map<LocalDate, Entry> archive = new LinkedHashMap<>();
     final Map<LocalDate, Entry> recentArchive = new LinkedHashMap<>();
@@ -228,7 +509,7 @@ final class HubData {
                 : 0;
     }
 
-    boolean managerLoaded, titlesLoaded, fortunesLoaded;
+    boolean managerLoaded, titlesLoaded, fortunesLoaded, publicCollectionVisible = true;
     final Map<String, String> revisions = new LinkedHashMap<>();
     JsonObject displayPreferences = new JsonObject(), globalDisplay = new JsonObject();
 
@@ -311,6 +592,7 @@ final class HubData {
         managerLoaded = false;
         titlesLoaded = false;
         fortunesLoaded = false;
+        publicCollectionVisible = true;
         firstJoinedAt = 0;
         previousLoginAt = 0;
         joinCount = 0;
@@ -395,10 +677,35 @@ final class HubData {
                                 "wheat",
                                 "sun",
                                 "cloud",
-                                "personal")
+                                "personal",
+                                "lantern",
+                                "snow",
+                                "crest")
                         .contains(badge)) badge = "leaf";
                 long acquired = number(t, "acquiredAt", 0);
                 String id = string(t, "id", "");
+                String edition = string(c, "edition", string(p, "edition", "none"));
+                String editionLabel = string(c, "editionLabel", "");
+                String editionTag = string(c, "editionTag", "");
+                String editionSubtitle =
+                        string(c, "editionSubtitle", string(p, "editionSubtitle", ""));
+                String editionSeal = string(c, "editionSeal", string(p, "editionSeal", ""));
+                int holders = (int) Math.max(0, number(t, "holders", 0));
+                int serial = (int) Math.max(0, number(t, "serial", 0));
+                boolean retired = !bool(t, "issuable", true);
+                List<FellowCollector> fellows = new ArrayList<>();
+                if (t.has("fellowCollectors") && t.get("fellowCollectors").isJsonArray()) {
+                    for (JsonElement fe : t.getAsJsonArray("fellowCollectors")) {
+                        if (!fe.isJsonObject()) continue;
+                        JsonObject fo = fe.getAsJsonObject();
+                        String fid = string(fo, "playerId", "");
+                        String fname = string(fo, "name", "");
+                        if (!fid.isBlank()) fellows.add(new FellowCollector(fid, fname));
+                    }
+                }
+                String acquisition = string(t, "acquisition", "");
+                if (acquisition.isBlank()) acquisition = string(t, "source", "暂无获得方式说明");
+                if (acquisition.isBlank()) acquisition = "暂无获得方式说明";
                 next.removeIf(old -> old.id().equals(id));
                 next.add(
                         new Title(
@@ -416,18 +723,29 @@ final class HubData {
                                                         java.time.format.DateTimeFormatter
                                                                 .ofPattern("yyyy/MM/dd")),
                                 string(t, "description", ""),
-                                string(t, "acquisition", string(t, "source", "暂无获得方式说明")),
+                                acquisition,
                                 0xff000000 | (int) number(c, "accent", 0x7b879c),
                                 0xff000000 | (int) number(c, "light", 0xe9edf3),
                                 0xff000000 | (int) number(c, "rarityColor", 0x7b879c),
                                 bool(t, "publicDisplay", true),
                                 glyphs,
-                                acquired));
+                                acquired,
+                                edition,
+                                editionLabel,
+                                editionTag,
+                                editionSubtitle,
+                                editionSeal,
+                                holders,
+                                serial,
+                                List.copyOf(fellows),
+                                retired));
             }
         if (!titles.equals(next)) {
             titles.clear();
             titles.addAll(next);
         }
+        if (root.has("publicCollectionVisible"))
+            publicCollectionVisible = bool(root, "publicCollectionVisible", true);
         displayPreferences = object(root, "displayPreferences");
         globalDisplay = object(root, "globalDisplay");
         titlesLoaded = true;
@@ -579,6 +897,9 @@ final class HubData {
 
     static int titleText(Title title) {
         return switch (title.id()) {
+            case "spring-2027" -> 0xffb82c22;
+            case "newyear-2027" -> 0xff3b7394;
+            case "anniversary-1" -> 0xff8c6318;
             case "dew" -> 0xff168878;
             case "mountain" -> 0xff537786;
             case "star" -> 0xffa97929;

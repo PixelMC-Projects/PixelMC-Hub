@@ -10,7 +10,7 @@ buildscript {
 apply plugin: 'net.minecraftforge.gradle'
 
 group = 'com.pixelmc.hub'
-version = '0.6.2'
+version = '0.6.3'
 base { archivesName = 'pixelmc-hub-forge-1.20.1' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
@@ -244,5 +244,11 @@ tasks.register('whitelistDisconnectChecks', JavaExec) {
     dependsOn 'renderChecksClasses'
     classpath = sourceSets.renderChecks.runtimeClasspath
     mainClass = 'com.pixelmc.hub.client.WhitelistDisconnectHelperChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.register('nativeTitlesCeremonialChecks', JavaExec) {
+    dependsOn 'renderChecksClasses'
+    classpath = sourceSets.renderChecks.runtimeClasspath
+    mainClass = 'com.pixelmc.hub.client.render.NativeTitlesCeremonialChecks'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }

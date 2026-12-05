@@ -2,15 +2,17 @@
 package com.pixelmc.hub.network;
 
 import com.pixelmc.hub.PixelMCHub;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Authenticated optional player-only Minecraft transport, never an HTTP/admin tunnel. */
 public final class HubNetwork {
@@ -57,6 +59,13 @@ public final class HubNetwork {
         }
 
         String stream(Request request) {
+            if (request.module.equals("titles") && request.action.equals("playerTitles")) {
+                String playerId =
+                        HubProtocol.object(request.payload, HubProtocol.REQUEST_BYTES)
+                                .get("playerId")
+                                .getAsString();
+                return "titles/player/" + playerId;
+            }
             if (request.module.equals("titles") && request.action.equals("catalogue")) {
                 String cursor =
                         HubProtocol.object(request.payload, HubProtocol.REQUEST_BYTES)
@@ -93,7 +102,7 @@ public final class HubNetwork {
             if (!subscribed
                     || request.module.equals("hub")
                     || request.module.equals("updates")
-                    || java.util.Set.of("calendar", "calendarSync", "read")
+                    || java.util.Set.of("calendar", "calendarSync", "read", "playerTitles")
                             .contains(request.action)) return payload;
             var data = HubProtocol.object(payload, HubProtocol.RESPONSE_BYTES);
             if (request.module.equals("titles")) {
@@ -218,7 +227,10 @@ public final class HubNetwork {
         updatesReceiver = receiver;
     }
 
-    /** Called only after a confirmed Manager change. Connection generation prevents cross-session hints. */
+    /**
+     * Called only after a confirmed Manager change. Connection generation prevents cross-session
+     * hints.
+     */
     public static void updatesChanged(net.minecraft.server.MinecraftServer server) {
         updatesChanged(server, null);
     }
@@ -309,6 +321,39 @@ public final class HubNetwork {
                                 new CommunityChanged(state.generation));
                     }
                 });
+    }
+
+    public record AvatarRequest(String nonce) {
+        static AvatarRequest decode(FriendlyByteBuf buffer) {
+            return new AvatarRequest(buffer.readUtf(128));
+        }
+
+        void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(nonce, 128);
+        }
+    }
+
+    public record AvatarUpload(String nonce, byte[] png) {
+        static AvatarUpload decode(FriendlyByteBuf buffer) {
+            return new AvatarUpload(buffer.readUtf(128), buffer.readByteArray(65536));
+        }
+
+        void encode(FriendlyByteBuf buffer) {
+            buffer.writeUtf(nonce, 128);
+            buffer.writeByteArray(png);
+        }
+    }
+
+    private static java.util.function.Consumer<String> avatarRequestReceiver = nonce -> {};
+
+    public static void avatarRequestReceiver(java.util.function.Consumer<String> receiver) {
+        avatarRequestReceiver = receiver;
+    }
+
+    public static void sendAvatarRequest(
+            net.minecraft.server.level.ServerPlayer player, String nonce) {
+        if (player == null || player.hasDisconnected() || nonce == null || nonce.isBlank()) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new AvatarRequest(nonce));
     }
 
     private HubNetwork() {}
@@ -460,6 +505,21 @@ public final class HubNetwork {
                 .encoder(CommunityChanged::encode)
                 .decoder(CommunityChanged::decode)
                 .consumerMainThread((hint, context) -> communityReceiver.accept(hint.session()))
+                .add();
+        CHANNEL.messageBuilder(AvatarRequest.class, 6, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AvatarRequest::encode)
+                .decoder(AvatarRequest::decode)
+                .consumerMainThread((req, context) -> avatarRequestReceiver.accept(req.nonce()))
+                .add();
+        CHANNEL.messageBuilder(AvatarUpload.class, 7, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(AvatarUpload::encode)
+                .decoder(AvatarUpload::decode)
+                .consumerMainThread(
+                        (upload, supplier) -> {
+                            var player = supplier.get().getSender();
+                            if (player != null)
+                                HubAvatarBridge.receiveUpload(player, upload.nonce(), upload.png());
+                        })
                 .add();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
                 (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) ->

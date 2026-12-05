@@ -380,6 +380,8 @@ public final class ClientHubSession {
             if (p.module().equals("community")) {
                 if (p.write()) session.failedCommunityWrite();
                 session.view.communityFailure(p.action(), "请求超时，请稍后重试", p.payload());
+            } else if (p.module().equals("titles") && p.action().equals("playerTitles")) {
+                session.view.publicTitlesFailure(p.payload(), "请求超时，请稍后重试");
             } else {
                 if (HubProtocol.isUpdateReceipt(p.module(), p.action()))
                     session.view.updatesFailure(p.action(), p.payload(), "请求超时，请稍后重试");
@@ -456,6 +458,8 @@ public final class ClientHubSession {
             }
             if (module.equals("community"))
                 view.communityFailure(action, "此模块暂不可用，请确认服务器已启用社区资料。", payload);
+            else if (module.equals("titles") && action.equals("playerTitles"))
+                view.publicTitlesFailure(payload, "服务器未启用称号收藏模块");
             else view.feedback("此模块暂不可用");
             return;
         }
@@ -789,6 +793,8 @@ public final class ClientHubSession {
         } catch (IllegalStateException busy) {
             if (module.equals("community"))
                 view.communityFailure(action, busy.getMessage(), payload);
+            else if (module.equals("titles") && action.equals("playerTitles"))
+                view.publicTitlesFailure(payload, busy.getMessage());
             else {
                 if (HubProtocol.isUpdateReceipt(module, action))
                     view.updatesFailure(action, payload, busy.getMessage());
@@ -837,6 +843,8 @@ public final class ClientHubSession {
                 if (p.module().equals("community")) {
                     if (p.write()) failedCommunityWrite();
                     view.communityFailure(p.action(), "连接中断，请稍后重试。", p.payload());
+                } else if (p.module().equals("titles") && p.action().equals("playerTitles")) {
+                    view.publicTitlesFailure(p.payload(), "连接中断，请稍后重试。");
                 } else error(p.module(), "连接中断，请稍后重试。");
             }
         }
@@ -977,6 +985,8 @@ public final class ClientHubSession {
             if (module.equals("community")) {
                 if (write) session.failedCommunityWrite();
                 session.view.communityFailure(action, response.payload(), ticket.payload());
+            } else if (module.equals("titles") && action.equals("playerTitles")) {
+                session.view.publicTitlesFailure(ticket.payload(), response.payload());
             } else {
                 session.error(module, response.payload());
                 if (write) session.view.feedbackError(response.payload());
@@ -1055,7 +1065,10 @@ public final class ClientHubSession {
                 }
                 action = "calendar";
             }
-            if (module.equals("updates") || module.equals("rankings") || module.equals("community"))
+            if (module.equals("updates")
+                    || module.equals("rankings")
+                    || module.equals("community")
+                    || (module.equals("titles") && action.equals("playerTitles")))
                 result.add("_hubRequest", ticket.payload().deepCopy());
             if (module.equals("community")) {
                 if (write) {
@@ -1107,7 +1120,7 @@ public final class ClientHubSession {
                 session.scopeSink.accept(result);
                 session.scheduleMidnight();
             }
-            if (module.equals("titles")) {
+            if (module.equals("titles") && !action.equals("playerTitles")) {
                 if (!action.equals("catalogue")) session.cataloguePages = 0;
                 String cursor =
                         result.has("nextCursor") && !result.get("nextCursor").isJsonNull()

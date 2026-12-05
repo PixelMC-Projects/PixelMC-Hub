@@ -65,8 +65,8 @@ public final class HubView {
     int page, sort, stationPage;
     private String sessionPlayerId = "";
     String playerName = "zhan_cpu",
-            equipped = "dew",
-            selectedTitle = "dew",
+            equipped = "spring-2027",
+            selectedTitle = "spring-2027",
             welcomeMode = "login",
             stationBio = "";
     boolean dark, winter;
@@ -75,7 +75,7 @@ public final class HubView {
     Runnable afterProfileClose, beforeThemeChange;
     boolean localReducedMotion;
     private boolean systemReducedMotion;
-    boolean visible = true, reducedMotion;
+    boolean visible = true, publicCollectionVisible = true, reducedMotion;
     private boolean closeRequest, playWelcome;
     boolean compact;
     float titleScroll;
@@ -99,6 +99,32 @@ public final class HubView {
     String connectionName = "当前存档";
     byte[] serverIcon;
     Consumer<String> copyToClipboard;
+    Consumer<String> unlockPreviewHandler;
+
+    public void onUnlockPreview(Consumer<String> handler) {
+        unlockPreviewHandler = handler;
+    }
+
+    void triggerUnlockPreview(HubData.Title title) {
+        if (title == null) return;
+        if (unlockPreviewHandler != null) {
+            JsonObject root = new JsonObject();
+            root.addProperty("id", title.id());
+            root.addProperty("name", title.name());
+            root.addProperty("category", title.category());
+            JsonObject presentation = new JsonObject();
+            presentation.addProperty("badge", title.icon());
+            root.add("presentation", presentation);
+            JsonObject palette = new JsonObject();
+            palette.addProperty("rarityLabel", title.rarity());
+            palette.addProperty("edition", title.edition());
+            palette.addProperty("editionTag", title.editionTag());
+            palette.addProperty("editionLabel", title.editionLabel());
+            palette.addProperty("accent", title.color() & 0x00ffffff);
+            root.add("palette", palette);
+            unlockPreviewHandler.accept(root.toString());
+        } else feedbackSuccess("已预览「" + title.name() + "」获得横幅");
+    }
 
     @FunctionalInterface
     public interface PlayerAction {
@@ -217,8 +243,9 @@ public final class HubView {
 
                         @Override
                         public void resetDemoData() {
-                            equipped = "dew";
+                            equipped = "spring-2027";
                             visible = true;
+                            publicCollectionVisible = true;
                             fortunesView.resetDemo();
                             selectedDate = data.today;
                             rankings.demo();
@@ -341,6 +368,25 @@ public final class HubView {
                             HubView.this.request("community", action, payload);
                         }
 
+                        public void requestPublicTitles(String playerId) {
+                            if (!HubView.this.live()) return;
+                            JsonObject payload = new JsonObject();
+                            payload.addProperty("playerId", playerId);
+                            HubView.this.request("titles", "playerTitles", payload);
+                        }
+
+                        public boolean live() {
+                            return HubView.this.live();
+                        }
+
+                        public List<HubData.Title> demoTitles() {
+                            return HubView.this.data.titles;
+                        }
+
+                        public boolean demoPublicCollectionVisible() {
+                            return HubView.this.publicCollectionVisible;
+                        }
+
                         public void feedback(String message, boolean error) {
                             if (error) feedbackError(message);
                             else feedbackSuccess(message);
@@ -386,6 +432,25 @@ public final class HubView {
 
                         public void request(String action, JsonObject payload) {
                             HubView.this.request("community", action, payload);
+                        }
+
+                        public void requestPublicTitles(String playerId) {
+                            if (!HubView.this.live()) return;
+                            JsonObject payload = new JsonObject();
+                            payload.addProperty("playerId", playerId);
+                            HubView.this.request("titles", "playerTitles", payload);
+                        }
+
+                        public boolean live() {
+                            return HubView.this.live();
+                        }
+
+                        public List<HubData.Title> demoTitles() {
+                            return HubView.this.data.titles;
+                        }
+
+                        public boolean demoPublicCollectionVisible() {
+                            return HubView.this.publicCollectionVisible;
                         }
 
                         public void feedback(String message, boolean error) {
@@ -1011,6 +1076,15 @@ public final class HubView {
                 players.put(player.id(), player.name());
             }
         }
+        if (page == 1) {
+            HubData.Title current = data.title(selectedTitle);
+            if (current != null) {
+                for (HubData.FellowCollector fellow : current.fellowCollectors()) {
+                    if (!fellow.playerId().isBlank())
+                        players.putIfAbsent(fellow.playerId(), fellow.name());
+                }
+            }
+        }
         if (profiles.isOpen() && !profiles.playerId().isBlank())
             players.putIfAbsent(profiles.playerId(), profiles.playerName());
         return players;
@@ -1235,6 +1309,11 @@ public final class HubView {
         return fortunesView.calendarInitialLoading();
     }
 
+    public void publicTitlesFailure(JsonObject query, String message) {
+        String target = query == null ? "" : HubData.string(query, "playerId", "");
+        profiles.publicTitlesFailure(target, message);
+    }
+
     public void acceptLive(String module, String action, JsonObject result) {
         if (module.equals("community")) {
             if (action.equals("snapshot")
@@ -1279,6 +1358,10 @@ public final class HubView {
             setPlayerName(HubData.string(HubData.object(result, "player"), "name", playerName));
         }
         if (module.equals("titles")) {
+            if (action.equals("playerTitles")) {
+                profiles.acceptPublicTitles(result);
+                return;
+            }
             if (!action.equals("catalogue")) titleDraft = result.deepCopy();
             else {
                 if (titleDraft == null
@@ -1293,12 +1376,20 @@ public final class HubView {
             if (!HubData.string(result, "nextCursor", "").isEmpty()) return;
             data.titles(titleDraft, false);
             equipped = HubData.string(titleDraft, "equippedTitle", "");
+            publicCollectionVisible = data.publicCollectionVisible;
             titleDraft = null;
             catalogueComplete = true;
             HubData.Title worn = data.title(equipped);
             visible = worn != null && worn.publicDisplay();
-            if (data.title(selectedTitle) == null && !data.titles.isEmpty())
-                selectedTitle = data.titles.get(0).id();
+            HubData.Title currentSel = data.title(selectedTitle);
+            if (currentSel == null || (!currentSel.owned() && currentSel.retired())) {
+                selectedTitle =
+                        data.titles.stream()
+                                .filter(t -> t.owned() || !t.retired())
+                                .map(HubData.Title::id)
+                                .findFirst()
+                                .orElse("");
+            }
         }
         if (module.equals("fortunes")) {
             fortunesView.acceptLive(action, result);
@@ -2915,7 +3006,43 @@ public final class HubView {
             int weight,
             boolean serif) {
         String label = title.name();
-        if (title.id().equals("dew"))
+        if (title.id().equals("spring-2027") || "vermilion".equals(title.edition()))
+            d.textGradient(
+                    label,
+                    x,
+                    baseline,
+                    size,
+                    weight,
+                    tracking,
+                    95,
+                    dark ? new int[] {0xffff9966, 0xffffd87a} : new int[] {0xffb82c22, 0xffd9732b},
+                    new float[] {0, 1},
+                    serif);
+        else if (title.id().equals("newyear-2027") || "frost".equals(title.edition()))
+            d.textGradient(
+                    label,
+                    x,
+                    baseline,
+                    size,
+                    weight,
+                    tracking,
+                    95,
+                    dark ? new int[] {0xffa6dcff, 0xffeef9ff} : new int[] {0xff346c92, 0xff70aecf},
+                    new float[] {0, 1},
+                    serif);
+        else if (title.id().equals("anniversary-1") || "starlight".equals(title.edition()))
+            d.textGradient(
+                    label,
+                    x,
+                    baseline,
+                    size,
+                    weight,
+                    tracking,
+                    95,
+                    dark ? new int[] {0xffe2ba62, 0xfffbe4a4} : new int[] {0xff744f12, 0xffb48024},
+                    new float[] {0, 1},
+                    serif);
+        else if (title.id().equals("dew"))
             d.textGradient(
                     label,
                     x,

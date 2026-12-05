@@ -1,4 +1,4 @@
-import { Leaf, Mountain, Star, House, Moon, Wheat, Sun, Cloud, UserRound } from "lucide-react";
+import { Leaf, Mountain, Star, House, Moon, Wheat, Sun, Cloud, UserRound, Flame, Snowflake, Sparkles } from "lucide-react";
 
 // Stable badge IDs shared by the admin editor and player UI.
 // Real definitions use `presentation.badge`; integer `icon` remains CustomModelData.
@@ -13,6 +13,9 @@ export const titleIconPresets = [
   { id: "sun", label: "曙光", Icon: Sun },
   { id: "cloud", label: "云游", Icon: Cloud },
   { id: "personal", label: "个人专属", Icon: UserRound },
+  { id: "lantern", label: "岁灯", Icon: Flame },
+  { id: "snow", label: "霜雪", Icon: Snowflake },
+  { id: "crest", label: "星辉", Icon: Sparkles },
 ];
 
 export const titleIcons = Object.fromEntries(titleIconPresets.map(({ id, Icon }) => [id, Icon]));

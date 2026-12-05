@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Feather, Pencil, CalendarDays, Leaf } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Feather, Pencil, CalendarDays, Leaf, Lock, Sparkles, Tag, Users } from 'lucide-react';
 import PlayerHead from '../PlayerHead.jsx';
 import { WinterTitlePin } from '../WinterTitleCase.jsx';
 import GlassSurface from '../vendor/react-bits/GlassSurface.jsx';
 import { titleIcons } from '../title-icons.js';
+import { EDITION_THEMES, titles as allTitles } from '../data.js';
 import { getProfileMemories, PROFILE_BACKGROUNDS, PROFILE_TITLES, SELF_PROFILE, readProfilePreferences, saveProfilePreferences, readCommunityProfile, subscribeCommunity, profileStorageKey, HUB_PREVIEW_STORAGE_KEY } from './demo.js';
 import './community.css';
 import './profile-customization.css';
@@ -58,6 +59,7 @@ export function PlayerProfileCard({ player = SELF_PROFILE, onOpenMemories, fortu
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(() => readProfilePreferences(player));
   const [draftFortuneDate, setDraftFortuneDate] = useState(() => player.featuredFortune?.date ?? null);
+  const [inspectTitleId, setInspectTitleId] = useState(null);
   const [biographyHeight, setBiographyHeight] = useState(null);
   const prefersReducedMotion = useReducedMotion();
   const reduced = reduceMotion || prefersReducedMotion;
@@ -75,6 +77,7 @@ export function PlayerProfileCard({ player = SELF_PROFILE, onOpenMemories, fortu
     setProfile(next);
     setDraft(next);
     setDraftFortuneDate(player.featuredFortune?.date ?? null);
+    setInspectTitleId(null);
     setEditing(false);
     // Same-player fortune updates must retain drafts and previews when browser writes fail.
   }, [player.playerId, player.isSelf, player.demo]);
@@ -122,6 +125,14 @@ export function PlayerProfileCard({ player = SELF_PROFILE, onOpenMemories, fortu
   const Badge = titleIcons[featuredTitle?.icon] || Leaf;
   const canEdit = profile.isSelf && profile.demo;
   const hasBiography = Boolean(profile.bio?.trim());
+  const publicTitlesVisible = player.publicTitlesVisible ?? profile.publicTitlesVisible ?? true;
+  const publicTitleList = publicTitlesVisible
+    ? (player.publicTitleIds || profile.publicTitleIds || [])
+        .map(id => allTitles.find(item => item.id === id))
+        .filter(Boolean)
+    : [];
+  const inspectedTitle = publicTitleList.find(item => item.id === inspectTitleId) || null;
+  const limitedPublicCount = publicTitleList.filter(item => item.edition === 'limited').length;
 
   function resizeBiography() {
     const textarea = textareaRef.current;
@@ -392,6 +403,92 @@ export function PlayerProfileCard({ player = SELF_PROFILE, onOpenMemories, fortu
               </ProfileModeRegion>
             </div>
           </section>
+
+          {!editing && <section className="profile-public-titles" aria-label="公开称号库">
+            <div className="profile-public-titles-head">
+              <h4>
+                <Tag size={13} aria-hidden="true" />
+                {profile.isSelf ? '我的公开称号库' : 'TA 的公开称号库'}
+              </h4>
+              {publicTitlesVisible ? (
+                <span className="community-caption">
+                  共 {publicTitleList.length} 枚{limitedPublicCount > 0 ? ` · 含 ${limitedPublicCount} 枚典藏` : ''}
+                </span>
+              ) : (
+                <span className="community-caption">私密</span>
+              )}
+            </div>
+            {!publicTitlesVisible ? (
+              <div className="profile-public-titles-private">
+                <Lock size={14} aria-hidden="true" />
+                <span>{profile.isSelf ? '你当前关闭了公开称号库，其他玩家无法浏览。' : '对方未公开称号收藏。'}</span>
+              </div>
+            ) : publicTitleList.length === 0 ? (
+              <div className="profile-public-titles-private">
+                <span>暂无公开展示的称号。</span>
+              </div>
+            ) : (
+              <>
+                <div className="profile-public-title-grid">
+                  {publicTitleList.map(item => {
+                    const ItemIcon = titleIcons[item.icon] || Leaf;
+                    const active = inspectedTitle?.id === item.id;
+                    const isLim = item.edition === 'limited';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`profile-public-title-chip${isLim ? ' is-limited' : ''}${active ? ' is-active' : ''}`}
+                        data-edition-theme={item.editionTheme || undefined}
+                        aria-pressed={active}
+                        onClick={() => setInspectTitleId(active ? null : item.id)}
+                      >
+                        <span className="public-chip-icon" aria-hidden="true">
+                          {winter ? <WinterTitlePin title={item} /> : <ItemIcon size={15} strokeWidth={1.75} />}
+                        </span>
+                        <span className="public-chip-copy">
+                          <strong className={`title-text ${item.style || ''}`}>{item.name}</strong>
+                          <small>
+                            {isLim && <Sparkles size={9} aria-hidden="true" />}
+                            {item.category} · {item.rarity}
+                          </small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {inspectedTitle && (
+                  <div
+                    className={`profile-public-title-detail${inspectedTitle.edition === 'limited' ? ' is-limited' : ''}`}
+                    data-edition-theme={inspectedTitle.editionTheme || undefined}
+                  >
+                    <div className="public-detail-top">
+                      <div>
+                        <span className="community-caption">
+                          {inspectedTitle.category} · {inspectedTitle.rarity}
+                          {inspectedTitle.editionTheme && EDITION_THEMES[inspectedTitle.editionTheme] && (
+                            <em className="public-detail-edition">{EDITION_THEMES[inspectedTitle.editionTheme].tag}</em>
+                          )}
+                        </span>
+                        <strong className={`title-text ${inspectedTitle.style || ''}`}>{inspectedTitle.name}</strong>
+                      </div>
+                      <span className="public-detail-date">
+                        {typeof inspectedTitle.serial === 'number' && <em>No.{String(inspectedTitle.serial).padStart(3, '0')}</em>}
+                        {collectionDate(inspectedTitle.date)} 入藏
+                      </span>
+                    </div>
+                    <p>{inspectedTitle.description}</p>
+                    <div className="public-detail-foot">
+                      <span>{inspectedTitle.condition}</span>
+                      {typeof inspectedTitle.holders === 'number' && (
+                        <span><Users size={11} aria-hidden="true" /> 全服 {inspectedTitle.holders} 位旅人珍藏</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>}
 
           {(memory || availableMemories.length > 0) && <ProfileModeRegion editing={editing && canEdit} reduced={reduced}
             className="profile-memory-mode" readContent={

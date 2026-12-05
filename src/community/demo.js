@@ -84,12 +84,14 @@ export const SELF_PROFILE = Object.freeze({
   isSelf: true,
   demo: true,
   joined: previewPlayer.joined,
-  title: titles.find(title => title.id === 'dew'),
+  title: titles.find(title => title.id === 'spring-2027') || titles.find(title => title.id === 'dew'),
   bio: '喜欢沿着河岸慢慢走，也喜欢把偶然的相遇收进旅途。',
   background: 'mist',
   profilePattern: 'classic',
-  featuredTitleId: 'star',
-  featuredTitle: titles.find(title => title.id === 'star'),
+  featuredTitleId: 'spring-2027',
+  featuredTitle: titles.find(title => title.id === 'spring-2027') || titles.find(title => title.id === 'star'),
+  publicTitlesVisible: true,
+  publicTitleIds: titles.filter(title => title.owned).map(title => title.id),
   // Use this acquired archive instance so its date stays distinct from the fortune definition.
   featuredFortune: archive['2026-11-03'],
   featuredMemoryId: 'maple-16',
@@ -97,9 +99,33 @@ export const SELF_PROFILE = Object.freeze({
 });
 
 const otherProfiles = [
-  { bio: '在竹林里搭了一间小屋。路过的话，可以来喝杯茶。', background: 'sage', titleId: 'wood', fortuneId: 3, fortuneDate: '2026-10-30' },
-  { bio: '把看过的风景记下来，把每一条岔路都走一遍。', background: 'lilac', titleId: 'star', fortuneId: 2, fortuneDate: '2026-10-25' },
-  { bio: '喜欢种田、钓鱼，还有黄昏时分的村庄。', background: 'sand', titleId: 'harvest', fortuneId: 4, fortuneDate: '2026-11-01' },
+  {
+    bio: '在竹林里搭了一间小屋。路过的话，可以来喝杯茶。',
+    background: 'sage',
+    titleId: 'newyear-2027',
+    fortuneId: 3,
+    fortuneDate: '2026-10-30',
+    publicTitlesVisible: true,
+    publicTitleIds: ['newyear-2027', 'spring-2027', 'wood', 'dew', 'mountain'],
+  },
+  {
+    bio: '把看过的风景记下来，把每一条岔路都走一遍。',
+    background: 'lilac',
+    titleId: 'anniversary-1',
+    fortuneId: 2,
+    fortuneDate: '2026-10-25',
+    publicTitlesVisible: true,
+    publicTitleIds: ['anniversary-1', 'star', 'moon', 'mountain'],
+  },
+  {
+    bio: '喜欢种田、钓鱼，还有黄昏时分的村庄。',
+    background: 'sand',
+    titleId: 'harvest',
+    fortuneId: 4,
+    fortuneDate: '2026-11-01',
+    publicTitlesVisible: false,
+    publicTitleIds: [],
+  },
 ];
 
 // Explicit fictional membership, sharing the UUIDs already used by the leaderboard.
@@ -136,7 +162,11 @@ export function getBaseCommunityProfile(playerId) {
   const sample = otherProfiles[seed % otherProfiles.length];
   return { ...player, joined: '2026/10/17', bio: sample.bio, background: sample.background, profilePattern: 'classic',
     title: titles.find(title => title.id === sample.titleId), featuredTitleId: sample.titleId,
+    publicTitlesVisible: sample.publicTitlesVisible,
+    publicTitleIds: sample.publicTitleIds,
     featuredTitle: titles.find(title => title.id === sample.titleId),
+    publicTitlesVisible: sample.publicTitlesVisible,
+    publicTitleIds: sample.publicTitleIds,
     featuredFortune: { ...fortuneById(sample.fortuneId), date: sample.fortuneDate, status: 'archived', playerId },
     featuredMemoryId: player.memoryIds.includes('maple-16') ? 'maple-16' : player.memoryIds[0] ?? null };
 }
@@ -157,6 +187,8 @@ export function getPublicProfile(row = {}) {
   return { playerId: row.playerId || `demo-profile-${seed}`, name, isSelf: false, demo: true, joined: '2026/10/17',
     bio: sample.bio, background: sample.background, profilePattern: 'classic', skin: null,
     title: titles.find(title => title.id === sample.titleId), featuredTitleId: sample.titleId,
+    publicTitlesVisible: sample.publicTitlesVisible,
+    publicTitleIds: sample.publicTitleIds,
     featuredTitle: titles.find(title => title.id === sample.titleId),
     featuredFortune: { ...fortuneById(sample.fortuneId), date: sample.fortuneDate, status: 'archived' },
     featuredMemoryId: null, memoryIds: [] };

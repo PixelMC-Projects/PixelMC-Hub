@@ -54,6 +54,8 @@ public final class ClientBootstrap {
         com.pixelmc.hub.network.HubNetwork.rankingsReceiver(ClientHubSession::rankingsChanged);
         com.pixelmc.hub.network.HubNetwork.communityReceiver(ClientHubSession::communityChanged);
         com.pixelmc.hub.network.HubNetwork.partsReceiver(ClientHubSession::receiveUpdatesPart);
+        com.pixelmc.hub.network.HubNetwork.avatarRequestReceiver(HubAvatarCapture::handleRequest);
+        HubTitleUnlockBanner.initialize();
         MinecraftForge.EVENT_BUS.addListener(ClientBootstrap::tick);
         MinecraftForge.EVENT_BUS.addListener(ClientBootstrap::login);
         MinecraftForge.EVENT_BUS.addListener(ClientBootstrap::logout);
@@ -131,6 +133,7 @@ public final class ClientBootstrap {
         preloadOnNextTick = false;
         shownThisLogin = false;
         ClientHubSession.close();
+        HubTitleUnlockBanner.clear();
         activeScope = "";
         fallbackScope = "";
         scopeApplied = false;
@@ -197,6 +200,7 @@ public final class ClientBootstrap {
                 minecraft.player == null
                         ? minecraft.getUser().getName()
                         : minecraft.player.getGameProfile().getName());
+        view.onUnlockPreview(HubTitleUnlockBanner::enqueueFromJson);
         boolean welcome =
                 !skipWelcome
                         && (!live || !scope.isEmpty())

@@ -3,6 +3,7 @@ package com.pixelmc.hub.network;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
 import java.util.Map;
 import java.util.Set;
 
@@ -28,7 +29,15 @@ public final class HubProtocol {
                     "manager",
                     Set.of("snapshot"),
                     "titles",
-                    Set.of("snapshot", "catalogue", "equip", "visibility", "displayPreferences"),
+                    Set.of(
+                            "snapshot",
+                            "catalogue",
+                            "equip",
+                            "visibility",
+                            "displayPreferences",
+                            "publicCollection",
+                            "playerTitles",
+                            "claim"),
                     "fortunes",
                     Set.of("snapshot", "calendar", "calendarSync", "read", "feature"),
                     "updates",
@@ -133,7 +142,9 @@ public final class HubProtocol {
                     case "snapshot", "discover", "subscribe" -> Set.of();
                     case "catalogue" -> Set.of("cursor", "limit");
                     case "equip" -> Set.of("title", "expectedRevision");
-                    case "visibility" -> Set.of("visible", "expectedRevision");
+                    case "claim" -> Set.of("titleId", "operationId");
+                    case "visibility", "publicCollection" -> Set.of("visible", "expectedRevision");
+                    case "playerTitles" -> Set.of("playerId");
                     case "displayPreferences" -> Set.of("head", "chat", "tab", "expectedRevision");
                     case "calendar" -> Set.of("month");
                     case "calendarSync" -> Set.of("month", "known");

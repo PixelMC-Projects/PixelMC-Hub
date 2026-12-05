@@ -24,7 +24,7 @@ import JeiQuickAskPreview from "./wenzhou/JeiQuickAskPreview.jsx";
 import {changeModelMode, modelMode, modelModes} from "./wenzhou/modelPreview.js";
 import HubRouteSurface from "./wenzhou/HubRouteSurface.jsx";
 import { Glyph } from "./wenzhou/Glyph.jsx";
-import WinterTitleCase from "./WinterTitleCase.jsx";
+import WinterTitleCase, { EditionOrnament } from "./WinterTitleCase.jsx";
 import WinterFortuneCounter, { JournalSlip } from "./WinterFortuneCounter.jsx";
 import "./winter-title-case.css";
 import WelcomeSplash from "./WelcomeSplash.jsx";
@@ -82,8 +82,10 @@ import {
   CalendarCheck2,
   MailOpen,
   Map,
+  Users,
 } from "lucide-react";
 import {
+  EDITION_THEMES,
   player,
   titles,
   archive,
@@ -109,6 +111,7 @@ function initial() {
   const defaults = {
     equipped: "dew",
     visible: true,
+    publicCollectionVisible: true,
     fortuneState: "archived",
     displayDate: todayKey,
     reducedMotion: false,
@@ -393,6 +396,18 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [stationBio, setStationBio] = useState(() => readProfilePreferences(SELF_PROFILE).bio);
   const [publicProfile, setPublicProfile] = useState(null);
+  const [unlockBanner, setUnlockBanner] = useState(null);
+  const unlockTimer = useRef(null);
+  useEffect(() => () => clearTimeout(unlockTimer.current), []);
+  function previewUnlockBanner(title) {
+    if (!title) return;
+    clearTimeout(unlockTimer.current);
+    const key = Date.now();
+    setUnlockBanner({ title, key });
+    unlockTimer.current = setTimeout(() => {
+      setUnlockBanner(current => current?.key === key ? null : current);
+    }, 5200);
+  }
   const [memoryPlayer, setMemoryPlayer] = useState(SELF_PROFILE);
   const [memoryArchive, setMemoryArchive] = useState(null);
   const memoryReturnPage = useRef("home");
@@ -968,6 +983,8 @@ export default function App() {
                   equip={equip}
                   notify={notify}
                   reduceMotion={reduceMotion}
+                  onPreviewUnlock={previewUnlockBanner}
+                  onOpenProfile={openPublicProfile}
                 />
               )}
               {page === "updates" && <ChangelogPage notify={notify} reduceMotion={reduceMotion} initialEntry={updateToOpen} winter={winterTheme} />}
@@ -1004,6 +1021,45 @@ export default function App() {
           </span>
         </div>
       )}
+      <AnimatePresence>
+        {unlockBanner && (
+          <motion.div
+            key={unlockBanner.key}
+            className={`title-unlock-banner${unlockBanner.title.edition === "limited" ? " is-limited" : ""}${winterTheme ? " is-winter" : ""}`}
+            data-edition-theme={unlockBanner.title.editionTheme || undefined}
+            role="status"
+            aria-live="polite"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -18, scale: 0.96 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
+            transition={{ duration: reduceMotion ? 0.1 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="unlock-banner-icon" aria-hidden="true">
+              <Symbol name={unlockBanner.title.icon} size={18} />
+            </div>
+            <div className="unlock-banner-copy">
+              <span className="unlock-banner-kicker">
+                {unlockBanner.title.edition === "limited" ? "典藏纪念入藏" : "获得新称号"}
+                {unlockBanner.title.editionTheme && EDITION_THEMES[unlockBanner.title.editionTheme] && (
+                  <em>{EDITION_THEMES[unlockBanner.title.editionTheme].tag}</em>
+                )}
+              </span>
+              <strong className="unlock-banner-title">
+                <TitleText title={unlockBanner.title} />
+              </strong>
+              <small>按 <kbd>H</kbd> 打开旅人手册即可查看并佩戴</small>
+            </div>
+            <button
+              type="button"
+              className="unlock-banner-close"
+              aria-label="关闭新称号提示"
+              onClick={() => setUnlockBanner(null)}
+            >
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {toast && (!closed || toast.tone === "wenzhou-complete") && <SwipeToast key={toast.key} title={toast.text}
         icon={winterTheme && toast.tone === "error" ? <span className="receipt-alert">!</span>
           : toast.tone === "error" || toast.tone === "info" ? <Info size={18}/> : <Check size={18}/>}
@@ -1052,7 +1108,7 @@ export default function App() {
       {publicProfile && (
         <Modal key={publicProfile.playerId} title="玩家资料" className="public-profile-modal" animated reducedMotion={reduceMotion} onClose={() => setPublicProfile(null)}>
           <div className="public-profile-scroll">
-            <PlayerProfileCard player={publicProfile} onOpenMemories={openMemories} reduceMotion={reduceMotion} notify={notify} winter={winterTheme}
+            <PlayerProfileCard player={publicProfile.isSelf ? { ...publicProfile, publicTitlesVisible: state.publicCollectionVisible !== false } : publicProfile} onOpenMemories={openMemories} reduceMotion={reduceMotion} notify={notify} winter={winterTheme}
               fortuneOptions={publicProfile.isSelf ? Object.values(archivedFortunes).sort((a, b) => b.date.localeCompare(a.date)) : []}
               onSave={profile => setPublicProfile(current => current?.playerId === profile.playerId ? { ...current, ...profile } : current)}
               onSaveFortune={saveProfileFortune} />
@@ -1380,18 +1436,24 @@ export default function App() {
   );
 }
 
-function TitlesPage({ state, update, equip, notify, reduceMotion }) {
-  const [selected, setSelected] = useState(state.equipped || "dew");
+function TitlesPage({ state, update, equip, notify, reduceMotion, onPreviewUnlock, onOpenProfile }) {
+  const [selected, setSelected] = useState(state.equipped || "spring-2027");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("owned");
   const [sort, setSort] = useState("recent");
   const [compact, setCompact] = useState(false);
   const winter = state.homeStyle === "winter";
-  const list = titles
+  const visibleCatalogue = titles.filter((item) => item.owned || !item.retired);
+  const list = visibleCatalogue
     .filter(
       (t) =>
-        (filter === "all" || (filter === "owned" ? t.owned : !t.owned)) &&
-        `${t.name}${t.category}`.includes(query.trim()),
+        (filter === "all" ||
+          (filter === "owned"
+            ? t.owned
+            : filter === "limited"
+              ? t.edition === "limited"
+              : !t.owned)) &&
+        `${t.name}${t.category}${t.rarity}`.includes(query.trim()),
     )
     .sort((a, b) =>
       sort === "name"
@@ -1400,7 +1462,9 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
     );
   const t = winter
     ? list.find(item => item.id === selected) ?? list[0]
-    : titles.find(item => item.id === selected) ?? titles[0];
+    : visibleCatalogue.find(item => item.id === selected) ?? visibleCatalogue[0];
+  const editionMeta = t?.edition === "limited" && t?.editionTheme ? EDITION_THEMES[t.editionTheme] : null;
+  const publicCollectionVisible = state.publicCollectionVisible !== false;
 
   function changeList(setValue, value) {
     if (winter) setSelected(null);
@@ -1413,6 +1477,7 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
         <div className="segmented">
           {[
             ["owned", "已拥有"],
+            ["limited", "典藏限定"],
             ["all", "全部"],
             ["locked", "未获得"],
           ].map(([id, label]) => (
@@ -1466,19 +1531,23 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
   const hasSearch = query.trim().length > 0;
   const emptyTitle = hasSearch
     ? "没有找到这个称号"
-    : filter === "unowned"
-      ? "已集齐全部称号"
-      : filter === "owned"
-        ? "暂未获得称号"
-        : "暂无称号";
+    : filter === "locked"
+      ? "已集齐全部可获称号"
+      : filter === "limited"
+        ? "暂未收录典藏限定"
+        : filter === "owned"
+          ? "暂未获得称号"
+          : "暂无称号";
   const emptyHint = hasSearch
     ? "换个关键词，或查看全部称号。"
-    : filter === "unowned"
-      ? "你已经收藏了当前全部称号。"
-      : filter === "owned"
-        ? "继续探索旅程解锁更多称号，也可以先查看全部称号。"
-        : "当前目录里还没有可展示的称号。";
-  const EmptyIcon = hasSearch ? Search : filter === "unowned" ? Check : Tag;
+    : filter === "locked"
+      ? "当前开放获取的称号你都已收入囊中（往期绝版不占空位）。"
+      : filter === "limited"
+        ? "节日或周年限定称号入藏后会在这里集中陈列。"
+        : filter === "owned"
+          ? "继续探索旅程解锁更多称号，也可以先查看全部称号。"
+          : "当前目录里还没有可展示的称号。";
+  const EmptyIcon = hasSearch ? Search : filter === "locked" ? Check : filter === "limited" ? Sparkles : Tag;
   const emptyState = (
     <div className="empty-state">
       <EmptyIcon size={27} />
@@ -1528,46 +1597,76 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
     update({ visible });
     notify(visible ? "已开启称号展示" : "已隐藏称号展示，佩戴状态保留");
   }
+  function changePublicCollection(nextVisible) {
+    update({ publicCollectionVisible: nextVisible });
+    notify(nextVisible ? "其他玩家现在可在你的名片浏览公开称号库" : "已将你的称号库设为私密");
+  }
   const visibility = winter ? (
-    <button type="button" className="album-visibility" role="switch"
-      aria-label="展示给其他玩家" aria-checked={state.visible}
-      title={state.visible ? "其他玩家可见，点击隐藏" : "称号已隐藏，点击公开"}
-      onClick={() => changeTitleVisibility(!state.visible)}>
-      {state.visible ? <Eye size={17} /> : <EyeOff size={17} />}
-    </button>
+    <>
+      <button type="button" className="album-visibility-pill" role="switch"
+        aria-label="游戏中展示称号" aria-checked={state.visible}
+        title={state.visible ? "头顶与聊天展示中，点击隐藏" : "称号已隐藏，点击开启展示"}
+        onClick={() => changeTitleVisibility(!state.visible)}>
+        {state.visible ? <Eye size={14} /> : <EyeOff size={14} />}
+        <span>{state.visible ? "展示中" : "已隐藏"}</span>
+      </button>
+      <button type="button" className="album-visibility-pill" role="switch"
+        aria-label="公开我的称号库" aria-checked={publicCollectionVisible}
+        title={publicCollectionVisible ? "他人可在名片浏览你的称号收藏" : "称号收藏已对他人隐藏"}
+        onClick={() => changePublicCollection(!publicCollectionVisible)}>
+        <Users size={14} />
+        <span>{publicCollectionVisible ? "公开库" : "私密库"}</span>
+      </button>
+    </>
   ) : (
-    <div className="visibility-control">
-      <div>
-        <span>展示给其他玩家</span>
-        <small>
-          {state.visible
-            ? "佩戴后在游戏中展示"
-            : "已隐藏展示，佩戴状态保留"}
-        </small>
-      </div>
-      <Toggle
-        checked={state.visible}
-        onChange={changeTitleVisibility}
-        label="展示给其他玩家"
-      />
+    <div className="classic-toggle-strip" role="group" aria-label="称号展示与隐私">
+      <button
+        type="button"
+        className={`classic-toggle-chip${state.visible ? " is-on" : ""}`}
+        role="switch"
+        aria-checked={state.visible}
+        onClick={() => changeTitleVisibility(!state.visible)}
+      >
+        {state.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+        <span>{state.visible ? "游戏中展示" : "已隐藏展示"}</span>
+      </button>
+      <button
+        type="button"
+        className={`classic-toggle-chip${publicCollectionVisible ? " is-on" : ""}`}
+        role="switch"
+        aria-checked={publicCollectionVisible}
+        onClick={() => changePublicCollection(!publicCollectionVisible)}
+      >
+        <Users size={13} />
+        <span>{publicCollectionVisible ? "公开称号库" : "称号库私密"}</span>
+      </button>
     </div>
   );
   if (winter) {
     return <WinterTitleCase title={t} items={list} onSelect={setSelected}
       equipped={state.equipped} visible={state.visible} toolbar={toolbar}
       listKey={JSON.stringify([filter, sort, query.trim()])} reduceMotion={reduceMotion}
-      emptyState={emptyState} equipButton={equipButton} visibility={visibility} titleText={<TitleText title={t} />} />;
+      emptyState={emptyState} equipButton={equipButton} visibility={visibility} titleText={<TitleText title={t} />}
+      onPreviewUnlock={onPreviewUnlock} onOpenProfile={onOpenProfile} />;
   }
   return (
     <>
       <div className="page-heading">
         <div>
           <h1>
-            我的称号<span className="heading-count">{titles.filter(item => item.owned).length}</span>
+            我的称号<span className="heading-count">{visibleCatalogue.filter(item => item.owned).length}</span>
           </h1>
-          <p>选一个喜欢的称号，让名字多一点自己的颜色。</p>
+          <p>选一个喜欢的称号，把旅途和节日纪念留在名字旁。</p>
         </div>
-        <span className="module-label">MemorialTitles</span>
+        <div className="titles-heading-actions">
+          {onPreviewUnlock && t && (
+            <button type="button" className="btn subtle unlock-demo-trigger" onClick={() => onPreviewUnlock(t)}>
+              <Sparkles size={13} />
+              预览获得提示
+            </button>
+          )}
+          <span className="module-label">MemorialTitles</span>
+        </div>
       </div>
       <div className="titles-layout">
         <section className="titles-browser">
@@ -1577,7 +1676,7 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
               <TiltedCard
                 key={item.id}
                 onClick={() => setSelected(item.id)}
-                className={`title-tile ${item.style} ${selected === item.id ? "selected" : ""} ${!item.owned ? "locked" : ""}`}
+                className={`title-tile ${item.style} ${item.edition === "limited" ? "is-limited" : ""} ${selected === item.id ? "selected" : ""} ${!item.owned ? "locked" : ""}`}
                 pressed={selected === item.id} captionText={`${item.name}${state.equipped === item.id ? "，已佩戴" : ""}${!item.owned ? "，未获得" : ""}`}
                 containerHeight={compact ? "68px" : "158px"} imageHeight={compact ? "68px" : "158px"}
                 imageWidth="100%" radius={18} rotateAmplitude={reduceMotion ? 0 : 5}
@@ -1589,7 +1688,10 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
                   <span className="emblem-front"><Symbol name={item.icon} size={33} /></span>
                 </span>
                 <span className="tile-copy">
-                  <span className="tile-category">{item.category}</span>
+                  <span className="tile-category">
+                    {item.category}
+                    {item.edition === "limited" && <em className="tile-edition-badge"><Sparkles size={10} />典藏</em>}
+                  </span>
                   <TitleText title={item} />
                   <span className="tile-rarity">{item.rarity}</span>
                 </span>
@@ -1612,13 +1714,23 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
           <p className="list-summary">
             {list.length} 枚称号 ·{" "}
             {filter === "locked"
-              ? "还有新的旅程等你开启"
+              ? "往期绝版不占空位，还有新的旅程等你开启"
               : "每一个名字，都有它的故事"}
           </p>
         </section>
-        <aside className={`title-detail card ${t.style}`}>
+        <aside className={`title-detail card ${t.style}${editionMeta ? " is-limited-detail" : ""}`} data-edition-theme={editionMeta ? t.editionTheme : undefined}>
+          {editionMeta && (
+            <div className={`album-edition-fx is-${t.editionTheme}`} key={`classic-fx-${t.id}`} aria-hidden="true">
+              <span className="edition-fx-sweep" />
+              <span className="edition-fx-spark s1" />
+              <span className="edition-fx-spark s2" />
+              <span className="edition-fx-spark s3" />
+              <span className="edition-fx-spark s4" />
+            </div>
+          )}
+          {editionMeta && <EditionOrnament theme={t.editionTheme} />}
           <div className="card-title">
-            <h2>佩戴预览</h2>
+            <h2>{editionMeta ? `${editionMeta.subtitle} · ${editionMeta.label}` : "佩戴预览"}</h2>
             <span className={`preview-status ${state.equipped === t.id ? "is-equipped" : ""}`}>
               {state.equipped === t.id ? <Check size={12} /> : <Eye size={12} />}
               {state.equipped === t.id ? "已佩戴" : "仅预览"}
@@ -1633,19 +1745,34 @@ function TitlesPage({ state, update, equip, notify, reduceMotion }) {
             </div>
             <Avatar large />
             <div className="preview-ground" />
-            <small>游戏内效果示意</small>
+            <small>头顶无框 · 游戏内效果示意</small>
           </div>
           <div className="title-description">
             <h3>
               <Symbol name={t.icon} size={18} />
               {t.name}
+              {editionMeta && <em className="detail-edition-pill">{editionMeta.tag}</em>}
             </h3>
             <p>{t.description}</p>
             <div className="acquisition">
               <small><Gift size={13} />{t.owned ? "获得方式" : "解锁条件"}</small>
               <span>{t.condition}</span>
             </div>
-            {t.owned && <div className="acquired-date"><CalendarDays size={13} /><span>{t.date}</span><span>获得</span></div>}
+            <div className="acquired-meta-row">
+              {t.owned && (
+                <div className="acquired-date">
+                  <CalendarDays size={12} />
+                  {typeof t.serial === "number" && <em className="detail-serial">No.{String(t.serial).padStart(3, "0")}</em>}
+                  <span>{t.date}</span>
+                </div>
+              )}
+              {typeof t.holders === "number" && (
+                <div className="acquired-holders">
+                  <Users size={12} />
+                  <span>{t.owned ? `${t.holders} 位旅人珍藏` : `${t.holders} 人已解锁`}</span>
+                </div>
+              )}
+            </div>
           </div>
           <div className="equip-controls">
             {equipButton}

@@ -7,17 +7,18 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.pixelmc.hub.client.render.HubDraw;
 import com.pixelmc.hub.client.render.WinterPaper;
-import io.github.humbleui.skija.Matrix33;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
+
 import io.github.humbleui.skija.Font;
 import io.github.humbleui.skija.FontMgr;
 import io.github.humbleui.skija.FontStyle;
-import io.github.humbleui.skija.Typeface;
+import io.github.humbleui.skija.Matrix33;
+import io.github.humbleui.skija.Paint;
+import io.github.humbleui.skija.SamplingMode;
 import io.github.humbleui.skija.TextLine;
+import io.github.humbleui.skija.Typeface;
 import io.github.humbleui.types.Rect;
+
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
@@ -54,6 +55,20 @@ public final class HubProfileView implements AutoCloseable {
         void closeProfile();
 
         void openAccount();
+
+        default void requestPublicTitles(String playerId) {}
+
+        default boolean live() {
+            return true;
+        }
+
+        default List<HubData.Title> demoTitles() {
+            return List.of();
+        }
+
+        default boolean demoPublicCollectionVisible() {
+            return true;
+        }
     }
 
     private static final float MODAL_WIDTH = 760, HEADER_HEIGHT = 63, COVER_HEIGHT = 194;
@@ -217,6 +232,10 @@ public final class HubProfileView implements AutoCloseable {
     private float modeFrom, modeTarget, modeAmount, opacity = 1, scale = 1, slide;
     private float mx, my, x, y, width = MODAL_WIDTH, height, bodyTop, bodyHeight, contentHeight;
     private float mainScroll, titleScroll, fortuneScroll, memoryScroll, memoryTarget, railGrab;
+    private final List<HubData.Title> publicTitles = new ArrayList<>();
+    private boolean publicTitlesVisible = true, publicTitlesLoading;
+    private String publicTitlesError = "", inspectedTitleId = "";
+    private float currentPublicTitlesHeight;
     private float currentBioHeight, currentCollectionHeight, currentMemoryHeight, naturalBodyHeight;
     private Box contentClip, bioBox, titleBox, fortuneBox, memoryBox;
     private HubDraw draw;
@@ -306,6 +325,22 @@ public final class HubProfileView implements AutoCloseable {
             memoryOptions.reset();
         }
         status = "正在读取玩家资料…";
+        inspectedTitleId = "";
+        publicTitles.clear();
+        publicTitlesError = "";
+        if (host.live()) {
+            publicTitlesVisible = true;
+            publicTitlesLoading = true;
+            host.requestPublicTitles(id);
+        } else {
+            publicTitlesLoading = false;
+            publicTitlesVisible = !own || host.demoPublicCollectionVisible();
+            if (publicTitlesVisible) {
+                for (HubData.Title t : host.demoTitles()) {
+                    if (t.owned()) publicTitles.add(t);
+                }
+            }
+        }
         JsonObject request = new JsonObject();
         request.addProperty("playerId", id);
         profileRequestId = tagRequest(request);
@@ -340,7 +375,101 @@ public final class HubProfileView implements AutoCloseable {
         rails.clear();
         controlMotion.clear();
         biography.setText("");
+        publicTitles.clear();
+        publicTitlesVisible = true;
+        publicTitlesLoading = false;
+        publicTitlesError = "";
+        inspectedTitleId = "";
         mainScroll = titleScroll = fortuneScroll = memoryScroll = memoryTarget = 0;
+    }
+
+    public void acceptPublicTitles(JsonObject response) {
+        if (response == null) return;
+        String target = string(response, "playerId", "");
+        if (target.isEmpty() && response.has("_hubRequest"))
+            target = string(object(response, "_hubRequest"), "playerId", "");
+        if (!target.equals(playerId)) return;
+        publicTitlesLoading = false;
+        publicTitlesError = "";
+        publicTitlesVisible =
+                response.has("publicVisible")
+                        ? bool(response, "publicVisible", true)
+                        : bool(response, "publicCollectionVisible", true);
+        publicTitles.clear();
+        if (publicTitlesVisible && response.has("titles") && response.get("titles").isJsonArray()) {
+            for (JsonElement elem : response.getAsJsonArray("titles")) {
+                if (!elem.isJsonObject()) continue;
+                JsonObject t = elem.getAsJsonObject();
+                JsonObject p = object(t, "presentation");
+                JsonObject c = object(t, "palette");
+                List<HubData.Glyph> glyphs = HubData.rich(object(t, "name"));
+                StringBuilder name = new StringBuilder();
+                glyphs.forEach(g -> name.append(g.text()));
+                if (name.isEmpty()) name.append(titleName(t));
+                String badge = string(p, "badge", "leaf");
+                if (!List.of(
+                                "leaf",
+                                "mountain",
+                                "star",
+                                "house",
+                                "moon",
+                                "wheat",
+                                "sun",
+                                "cloud",
+                                "personal",
+                                "lantern",
+                                "snow",
+                                "crest")
+                        .contains(badge)) badge = "leaf";
+                long acquired = 0;
+                if (t.has("acquiredAt") && t.get("acquiredAt").isJsonPrimitive()) {
+                    try {
+                        acquired = t.get("acquiredAt").getAsLong();
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+                String dateStr =
+                        acquired > 0
+                                ? Instant.ofEpochMilli(acquired).atZone(ZONE).format(DATE)
+                                : "时间未知";
+                String acquisition = string(t, "acquisition", "");
+                if (acquisition.isBlank()) acquisition = string(t, "source", "");
+                publicTitles.add(
+                        new HubData.Title(
+                                string(t, "id", ""),
+                                name.toString(),
+                                badge,
+                                string(t, "category", ""),
+                                string(c, "rarityLabel", ""),
+                                true,
+                                dateStr,
+                                string(t, "description", ""),
+                                acquisition,
+                                0xff000000 | integer(c, "accent", 0x7b879c),
+                                0xff000000 | integer(c, "light", 0xe9edf3),
+                                0xff000000 | integer(c, "rarityColor", 0x7b879c),
+                                true,
+                                glyphs,
+                                acquired,
+                                string(c, "edition", string(p, "edition", "none")),
+                                string(c, "editionLabel", ""),
+                                string(c, "editionTag", ""),
+                                string(c, "editionSubtitle", ""),
+                                string(c, "editionSeal", ""),
+                                integer(t, "holders", 0),
+                                integer(t, "serial", 0),
+                                List.of(),
+                                false));
+            }
+        }
+        if (publicTitles.stream().noneMatch(t -> t.id().equals(inspectedTitleId)))
+            inspectedTitleId = "";
+    }
+
+    public void publicTitlesFailure(String targetId, String message) {
+        if (targetId != null && !targetId.isBlank() && !targetId.equals(playerId)) return;
+        publicTitlesLoading = false;
+        publicTitlesError = message == null || message.isBlank() ? "称号库暂不可用" : message;
     }
 
     /** Receives only whitelisted community data. Parent associates responses with their request. */
@@ -677,6 +806,8 @@ public final class HubProfileView implements AutoCloseable {
                         : 99;
         if (paper != null) readingCollection = Math.max(86, readingCollection + 20);
         currentCollectionHeight = readingCollection + (212 - readingCollection) * modeAmount;
+        float readPublicTitles = measurePublicTitlesHeight(width - 62);
+        currentPublicTitlesHeight = readPublicTitles * (1 - modeAmount);
         boolean hasMemory =
                 selected("featuredMemory", "memories", "id", "featuredMemoryId", false) != null;
         float readMemory = hasMemory ? 98 : 8;
@@ -690,6 +821,7 @@ public final class HubProfileView implements AutoCloseable {
                         + 32
                         + currentCollectionHeight
                         - 8
+                        + (currentPublicTitlesHeight > 0 ? 18 + currentPublicTitlesHeight : 0)
                         + 25
                         + currentMemoryHeight
                         - 8
@@ -773,7 +905,13 @@ public final class HubProfileView implements AutoCloseable {
         }
         cursor += 32;
         drawCollections(left, cursor, width - 62);
-        cursor += currentCollectionHeight - 8 + 25;
+        cursor += currentCollectionHeight - 8;
+        if (currentPublicTitlesHeight > 1) {
+            cursor += 18;
+            drawPublicTitles(left, cursor, width - 62);
+            cursor += currentPublicTitlesHeight;
+        }
+        cursor += 25;
         draw.line(left, cursor, x + width - 31, cursor, 1, line());
         drawMemory(left, cursor - 4, width - 62);
         cursor += currentMemoryHeight - 8;
@@ -1298,6 +1436,297 @@ public final class HubProfileView implements AutoCloseable {
                 false);
         if (options.total > 0)
             ensureOptions(options, Math.min(options.total - 1, Math.max(0, last - 1)));
+    }
+
+    private float measurePublicTitlesHeight(float available) {
+        float h = 30f; // Header row
+        if (publicTitlesLoading
+                || !publicTitlesError.isEmpty()
+                || !publicTitlesVisible
+                || publicTitles.isEmpty()) {
+            return h + 46f;
+        }
+        int cols = available >= 540 ? 3 : 2;
+        int rows = (publicTitles.size() + cols - 1) / cols;
+        h += rows * 58f - 8f;
+        if (inspectedPublicTitle() != null) {
+            h += 12f + 108f;
+        }
+        return h + 4f;
+    }
+
+    private HubData.Title inspectedPublicTitle() {
+        if (inspectedTitleId == null || inspectedTitleId.isEmpty()) return null;
+        for (HubData.Title t : publicTitles) {
+            if (t.id().equals(inspectedTitleId)) return t;
+        }
+        return null;
+    }
+
+    private void drawPublicTitles(float left, float top, float available) {
+        Box region = new Box(left - 4, top - 4, available + 8, currentPublicTitlesHeight + 8);
+        draw.save();
+        draw.clipRoundRect(region.x, region.y, region.width, region.height, 0);
+        if (modeAlpha(false) > 0) {
+            beginLocalAlpha(region, modeAlpha(false));
+            draw.line(left, top - 8, left + available, top - 8, 1, line());
+            draw.icon("tag", left, top + 4, 13, muted());
+            String title = self ? "我的公开称号库" : "TA 的公开称号库";
+            if (paper != null) draw.textSerif(title, left + 18, top + 15, 14.5f, ink(), 650);
+            else draw.text(title, left + 18, top + 14.5f, 12.5f, muted(), 600);
+
+            int limitedCount = (int) publicTitles.stream().filter(HubData.Title::isLimited).count();
+            String meta =
+                    publicTitlesLoading
+                            ? "读取中…"
+                            : !publicTitlesError.isEmpty()
+                                    ? "暂不可用"
+                                    : !publicTitlesVisible
+                                            ? "私密"
+                                            : "共 "
+                                                    + publicTitles.size()
+                                                    + " 枚"
+                                                    + (limitedCount > 0
+                                                            ? " · 含 " + limitedCount + " 枚典藏"
+                                                            : "");
+            float mw = draw.textWidth(meta, 10.5f, 400);
+            draw.text(meta, left + available - mw, top + 14.5f, 10.5f, muted(), 400);
+
+            float bodyY = top + 28f;
+            if (publicTitlesLoading
+                    || !publicTitlesError.isEmpty()
+                    || !publicTitlesVisible
+                    || publicTitles.isEmpty()) {
+                draw.roundRect(left, bodyY, available, 42, 11, soft());
+                draw.strokeRoundRect(left + .5f, bodyY + .5f, available - 1, 41, 11, 1, line());
+                String msg =
+                        publicTitlesLoading
+                                ? "正在读取公开称号收藏…"
+                                : !publicTitlesError.isEmpty()
+                                        ? publicTitlesError
+                                        : !publicTitlesVisible
+                                                ? (self ? "你当前关闭了公开称号库，其他玩家无法浏览。" : "对方未公开称号收藏。")
+                                                : "暂无公开展示的称号。";
+                float tx = left + 14;
+                if (!publicTitlesVisible && !publicTitlesLoading) {
+                    draw.icon("lock", left + 13, bodyY + 14, 14, muted());
+                    tx = left + 33;
+                }
+                draw.text(msg, tx, bodyY + 25, 11.5f, muted(), 400);
+            } else {
+                int cols = available >= 540 ? 3 : 2;
+                float gap = 8f;
+                float chipW = (available - gap * (cols - 1)) / cols;
+                float chipH = 50f;
+                for (int i = 0; i < publicTitles.size(); i++) {
+                    HubData.Title item = publicTitles.get(i);
+                    float cx = left + (i % cols) * (chipW + gap);
+                    float cy = bodyY + (i / cols) * (chipH + gap);
+                    boolean active = item.id().equals(inspectedTitleId);
+                    boolean limited = item.isLimited();
+                    boolean hover = new Box(cx, cy, chipW, chipH).contains(mx, my);
+                    int bg;
+                    int brd;
+                    int nameCol;
+                    int subCol;
+                    if (limited) {
+                        bg =
+                                switch (item.edition()) {
+                                    case "vermilion" -> active ? 0xff7e201d : 0xee691a18;
+                                    case "frost" -> active ? 0xff214157 : 0xee1a3547;
+                                    default -> active ? 0xff242e4a : 0xee1c243b;
+                                };
+                        int acc =
+                                switch (item.edition()) {
+                                    case "vermilion" -> 0xfff3c874;
+                                    case "frost" -> 0xffb7e5fc;
+                                    default -> 0xffecc674;
+                                };
+                        brd = alpha(acc, active ? .92f : hover ? .72f : .46f);
+                        nameCol = 0xfffff4dc;
+                        subCol = alpha(acc, .88f);
+                    } else {
+                        bg = active || hover ? soft() : surface();
+                        brd = active ? accent() : line();
+                        nameCol = ink();
+                        subCol = muted();
+                    }
+                    draw.roundRect(cx, cy, chipW, chipH, 12, bg);
+                    draw.strokeRoundRect(
+                            cx + .5f, cy + .5f, chipW - 1, chipH - 1, 12, active ? 1.4f : 1f, brd);
+                    // 24x24 icon (edition medallion or atlas pin in Winter; badge icon in Classic)
+                    if (limited) {
+                        HubCollectionArt.editionPin(
+                                draw, item.edition(), item.icon(), cx + 10, cy + 13, 24, false, 1);
+                    } else if (paper != null) {
+                        HubCollectionArt.pin(
+                                draw,
+                                HubCollectionArt.styleForBadge(item.icon()),
+                                item.icon(),
+                                cx + 10,
+                                cy + 13,
+                                24,
+                                false,
+                                1);
+                    } else {
+                        draw.roundRect(cx + 10, cy + 13, 24, 24, 7, alpha(item.color(), .16f));
+                        HubCollectionArt.drawBadgeIcon(
+                                draw, item.icon(), cx + 14.5f, cy + 17.5f, 15, item.color());
+                    }
+                    float copyX = cx + 42f;
+                    float copyW = chipW - 50f;
+                    draw.text(
+                            fit(item.name(), copyW, 12.5f, 650),
+                            copyX,
+                            cy + 23,
+                            12.5f,
+                            nameCol,
+                            650);
+                    String cap = item.category() + " · " + item.rarity();
+                    if (limited) {
+                        draw.icon("sparkles", copyX, cy + 31.5f, 9.5f, subCol);
+                        draw.text(
+                                fit(cap, copyW - 13, 9.5f, 400),
+                                copyX + 12,
+                                cy + 39.5f,
+                                9.5f,
+                                subCol,
+                                400);
+                    } else {
+                        draw.text(fit(cap, copyW, 9.5f, 400), copyX, cy + 39.5f, 9.5f, subCol, 400);
+                    }
+                    hit(
+                            "profile-public-title-" + item.id(),
+                            item.name(),
+                            new Box(cx, cy, chipW, chipH),
+                            () -> inspectedTitleId = active ? "" : item.id(),
+                            intersect(region, contentClip));
+                }
+
+                HubData.Title inspected = inspectedPublicTitle();
+                if (inspected != null) {
+                    int rows = (publicTitles.size() + cols - 1) / cols;
+                    float dy = bodyY + rows * (chipH + gap) + 4f;
+                    float dh = 104f;
+                    boolean lim = inspected.isLimited();
+                    int dBg0 =
+                            lim
+                                    ? switch (inspected.edition()) {
+                                        case "vermilion" -> 0xff7e201d;
+                                        case "frost" -> 0xff214157;
+                                        default -> 0xff242e4a;
+                                    }
+                                    : soft();
+                    int dBg1 =
+                            lim
+                                    ? switch (inspected.edition()) {
+                                        case "vermilion" -> 0xff4d1111;
+                                        case "frost" -> 0xff122636;
+                                        default -> 0xff13182b;
+                                    }
+                                    : surface();
+                    int dAcc =
+                            lim
+                                    ? switch (inspected.edition()) {
+                                        case "vermilion" -> 0xfff3c874;
+                                        case "frost" -> 0xffb7e5fc;
+                                        default -> 0xffecc674;
+                                    }
+                                    : accent();
+                    int dInk = lim ? 0xfffff4dc : ink();
+                    int dSub = lim ? alpha(dInk, .76f) : muted();
+                    draw.linearGradientRoundRect(
+                            left,
+                            dy,
+                            available,
+                            dh,
+                            13,
+                            145,
+                            new int[] {dBg0, dBg1},
+                            new float[] {0, 1});
+                    draw.strokeRoundRect(
+                            left + .5f,
+                            dy + .5f,
+                            available - 1,
+                            dh - 1,
+                            13,
+                            1.1f,
+                            lim ? alpha(dAcc, .55f) : line());
+                    // Top-left category/rarity + tag + name
+                    String catText = inspected.category() + " · " + inspected.rarity();
+                    draw.text(catText, left + 16, dy + 22, 10, dSub, 400);
+                    if (lim && !inspected.editionTag().isBlank()) {
+                        float tagX = left + 22 + draw.textWidth(catText, 10, 400);
+                        float tagW = draw.textWidth(inspected.editionTag(), 9.5f, 600) + 10;
+                        draw.roundRect(tagX, dy + 11, tagW, 15, 7.5f, dAcc);
+                        draw.text(
+                                inspected.editionTag(),
+                                tagX + 5,
+                                dy + 21.5f,
+                                9.5f,
+                                0xff1e1612,
+                                600);
+                    }
+                    draw.textSerif(
+                            fit(inspected.name(), available * .55f, 17, 700),
+                            left + 16,
+                            dy + 45,
+                            17,
+                            dInk,
+                            700);
+                    // Top-right serial + date
+                    String rightMeta =
+                            (inspected.serial() > 0
+                                            ? String.format(
+                                                    java.util.Locale.ROOT,
+                                                    "No.%03d · ",
+                                                    inspected.serial())
+                                            : "")
+                                    + inspected.date()
+                                    + " 入藏";
+                    float rw = draw.textWidth(rightMeta, 10.5f, 500);
+                    draw.text(
+                            rightMeta,
+                            left + available - 16 - rw,
+                            dy + 24,
+                            10.5f,
+                            lim ? dAcc : dSub,
+                            500);
+                    // Description
+                    draw.text(
+                            fit(inspected.description(), available - 32, 11.5f, 400),
+                            left + 16,
+                            dy + 68,
+                            11.5f,
+                            dInk,
+                            400);
+                    // Footer: condition + holders
+                    draw.line(
+                            left + 16,
+                            dy + 78,
+                            left + available - 16,
+                            dy + 78,
+                            1,
+                            alpha(lim ? dAcc : line(), .35f));
+                    String holders =
+                            inspected.holders() > 0 ? "全服 " + inspected.holders() + " 位旅人珍藏" : "";
+                    float hw = holders.isEmpty() ? 0 : draw.textWidth(holders, 10, 400) + 16;
+                    draw.text(
+                            fit(inspected.condition(), available - 32 - hw, 10, 400),
+                            left + 16,
+                            dy + 94,
+                            10,
+                            dSub,
+                            400);
+                    if (!holders.isEmpty()) {
+                        draw.icon("users", left + available - 16 - hw, dy + 84.5f, 11, dSub);
+                        draw.text(holders, left + available - 16 - hw + 14, dy + 94, 10, dSub, 400);
+                    }
+                }
+            }
+            draw.canvas().restore();
+        }
+        draw.restore();
     }
 
     private void drawMemory(float left, float top, float available) {

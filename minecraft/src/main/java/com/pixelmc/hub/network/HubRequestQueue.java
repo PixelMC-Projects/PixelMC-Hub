@@ -2,6 +2,7 @@
 package com.pixelmc.hub.network;
 
 import com.google.gson.JsonObject;
+
 import java.util.*;
 
 /** Bounded client scheduling and freshness, independent of Minecraft for protocol checks. */
@@ -92,6 +93,8 @@ public final class HubRequestQueue {
                                         "equip",
                                         "visibility",
                                         "displayPreferences",
+                                        "publicCollection",
+                                        "claim",
                                         "feature",
                                         "like",
                                         "comment",
