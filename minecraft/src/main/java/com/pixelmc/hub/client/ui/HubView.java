@@ -3631,6 +3631,10 @@ public final class HubView {
         return hits.stream().anyMatch(hit -> idFilter.test(hit.id()) && hit.contains(x, y));
     }
 
+    public void openFortunesPage() {
+        navigate(2);
+    }
+
     void navigate(int destination) {
         cancelExternalPendingOpen();
         if (page == destination) return;

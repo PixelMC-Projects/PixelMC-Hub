@@ -10,7 +10,7 @@ buildscript {
 apply plugin: 'net.minecraftforge.gradle'
 
 group = 'com.pixelmc.hub'
-version = '0.6.3'
+version = '0.6.4'
 base { archivesName = 'pixelmc-hub-forge-1.20.1' }
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 
@@ -93,6 +93,16 @@ tasks.register('nativeRendererChecks', JavaExec) {
     classpath = sourceSets.renderChecks.runtimeClasspath
     mainClass = 'com.pixelmc.hub.client.render.NativeRendererChecks'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+tasks.register('nativeFortuneRevealChecks', JavaExec) {
+    dependsOn 'renderChecksClasses'
+    classpath = sourceSets.renderChecks.runtimeClasspath
+    mainClass = 'com.pixelmc.hub.client.render.NativeFortuneRevealChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    System.properties.findAll { key, value -> key.startsWith('pixelmc.fortune.') }.each { key, value ->
+        systemProperty key, value.toString()
+    }
 }
 
 tasks.register('nativeLifecycleChecks', JavaExec) {

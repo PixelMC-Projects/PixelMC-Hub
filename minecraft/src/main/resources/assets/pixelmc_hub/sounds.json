@@ -1,0 +1,22 @@
+{
+  "fortune.paper_slide": {
+    "sounds": [
+      "pixelmc_hub:fortune/paper_slide"
+    ]
+  },
+  "fortune.unseal_supreme": {
+    "sounds": [
+      "pixelmc_hub:fortune/unseal_supreme"
+    ]
+  },
+  "fortune.unseal_calm": {
+    "sounds": [
+      "pixelmc_hub:fortune/unseal_calm"
+    ]
+  },
+  "fortune.seal_stamp": {
+    "sounds": [
+      "pixelmc_hub:fortune/seal_stamp"
+    ]
+  }
+}

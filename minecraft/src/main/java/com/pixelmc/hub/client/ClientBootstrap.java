@@ -3,6 +3,7 @@ package com.pixelmc.hub.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import com.pixelmc.hub.PixelMCHub;
+import com.pixelmc.hub.client.ui.HubFortuneRevealArt;
 import com.pixelmc.hub.client.ui.HubView;
 
 import net.minecraft.client.KeyMapping;
@@ -149,12 +150,66 @@ public final class ClientBootstrap {
                     Button.builder(Component.literal("PixelMC-Hub · 本地预览"), button -> open())
                             .bounds(8, screen.height - 28, 180, 20)
                             .build());
+            event.addListener(
+                    Button.builder(
+                                    Component.literal("开签动画 · 本地预览"),
+                                    button -> openFortuneRevealPreview())
+                            .bounds(194, screen.height - 28, 150, 20)
+                            .build());
         }
         WhitelistDisconnectHelper.enhance(event);
     }
 
     public static void open() {
         openInternal(false, null);
+    }
+
+    /**
+     * Opens the Hub directly to the fortunes calendar page (used by DailyFortunes collection
+     * chest).
+     */
+    public static void openFortunesPage() {
+        openInternal(true, HubView::openFortunesPage);
+    }
+
+    /** Opens the interactive Skija fortune-slip reveal ritual (invoked by DailyFortunes 1.0.0). */
+    public static void openFortuneReveal(String fortuneJson) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft == null) return;
+        minecraft.execute(
+                () -> {
+                    HubClientGraphics.panelOpening();
+                    HubPreferences prefs = preferences();
+                    String scope =
+                            minecraft.player == null
+                                    ? scope(minecraft)
+                                    : (!activeScope.isEmpty() ? activeScope : scope(minecraft));
+                    prefs.select(scope);
+                    boolean reduced = prefs.reducedMotion() || systemMotion.reducedMotion();
+                    minecraft.setScreen(
+                            new HubFortuneRevealScreen(
+                                    HubFortuneRevealScreen.parseRecord(fortuneJson),
+                                    prefs.dark(),
+                                    reduced,
+                                    false,
+                                    minecraft.screen));
+                });
+    }
+
+    /** Opens the local interactive preview of the fortune reveal animation (all 5 grades). */
+    public static void openFortuneRevealPreview() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft == null) return;
+        HubClientGraphics.panelOpening();
+        HubPreferences prefs = preferences();
+        prefs.select(scope(minecraft));
+        minecraft.setScreen(
+                new HubFortuneRevealScreen(
+                        HubFortuneRevealArt.demoFortune("上上签"),
+                        prefs.dark(),
+                        false,
+                        true,
+                        minecraft.screen));
     }
 
     /** Opens the Hub directly for an external sibling page, skipping the welcome splash. */
