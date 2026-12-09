@@ -1,26 +1,26 @@
 package com.pixelmc.hub.client;
 
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashSet;
 import java.util.Set;
 
 /** Local presentation preferences only; no gameplay or remote credentials. */
 final class HubPreferences {
+    private static final int VERSION = 3;
     private final Path path;
     private final JsonObject scopes = new JsonObject();
     private JsonObject legacyDemo;
     private String scope = "";
     private String fallbackScope = "";
-    private boolean seen, compact, winter;
+    private boolean seen, compact, winter = true;
     private String welcomeMode = "login";
     private boolean reducedMotion, systemReducedMotion, dark;
 
@@ -29,13 +29,28 @@ final class HubPreferences {
         if (!Files.isRegularFile(path)) return;
         try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             JsonObject data = JsonParser.parseReader(reader).getAsJsonObject();
+            int version =
+                    data.has("version") && data.get("version").isJsonPrimitive()
+                            ? data.get("version").getAsInt()
+                            : 1;
             if (data.has("legacyDemo") && data.get("legacyDemo").isJsonObject())
                 legacyDemo = data.getAsJsonObject("legacyDemo");
             else if (data.has("welcomeMode")) legacyDemo = data.deepCopy();
             if (data.has("scopes") && data.get("scopes").isJsonObject())
                 for (var entry : data.getAsJsonObject("scopes").entrySet())
-                    if (entry.getKey().matches("[a-f0-9]{64}") && entry.getValue().isJsonObject())
-                        scopes.add(entry.getKey(), entry.getValue());
+                    if (entry.getKey().matches("[a-f0-9]{64}") && entry.getValue().isJsonObject()) {
+                        JsonObject scopeEntry = entry.getValue().getAsJsonObject();
+                        // v2 persisted "classic" as the implicit default on every save; promote
+                        // legacy scopes once so existing players also land on the new theme while
+                        // preserving any explicit switch back to classic in v3+.
+                        if (version < VERSION
+                                && scopeEntry.has("homeStyle")
+                                && scopeEntry.get("homeStyle").isJsonPrimitive()
+                                && "classic".equals(scopeEntry.get("homeStyle").getAsString())) {
+                            scopeEntry.remove("homeStyle");
+                        }
+                        scopes.add(entry.getKey(), scopeEntry);
+                    }
         } catch (Exception exception) {
             LogUtils.getLogger()
                     .warn(
@@ -50,7 +65,7 @@ final class HubPreferences {
         welcomeMode = "login";
         reducedMotion = false;
         dark = false;
-        winter = false;
+        winter = true;
         seen = false;
         compact = false;
         if (scopes.has(scope)) {
@@ -62,9 +77,9 @@ final class HubPreferences {
                             && entry.get("theme").isJsonPrimitive()
                             && "dark".equals(entry.get("theme").getAsString());
             winter =
-                    entry.has("homeStyle")
+                    !(entry.has("homeStyle")
                             && entry.get("homeStyle").isJsonPrimitive()
-                            && "winter".equals(entry.get("homeStyle").getAsString());
+                            && "classic".equals(entry.get("homeStyle").getAsString()));
             seen = entry.has("seen") && entry.get("seen").getAsBoolean();
             compact = entry.has("compact") && entry.get("compact").getAsBoolean();
         }
@@ -184,7 +199,7 @@ final class HubPreferences {
             scopes.add(fallbackScope, hint);
         }
         JsonObject data = new JsonObject();
-        data.addProperty("version", 2);
+        data.addProperty("version", VERSION);
         data.add("scopes", scopes);
         if (legacyDemo != null) data.add("legacyDemo", legacyDemo);
         Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
