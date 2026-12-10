@@ -192,8 +192,20 @@ final class HubData {
 
     record Fortune(int id, String title, String grade, List<String> poem, String interpretation) {}
 
-    record Entry(LocalDate date, String time, Fortune fortune, long at) {
+    record Entry(LocalDate date, String time, Fortune fortune, long at, String paperStyle) {
+        Entry {
+            paperStyle = paperStyle == null ? "" : paperStyle.trim();
+        }
+
+        Entry(LocalDate date, String time, Fortune fortune, long at) {
+            this(date, time, fortune, at, "");
+        }
+
         Entry(LocalDate date, String time, Fortune fortune) {
+            this(date, time, fortune, "");
+        }
+
+        Entry(LocalDate date, String time, Fortune fortune, String paperStyle) {
             this(
                     date,
                     time,
@@ -201,7 +213,8 @@ final class HubData {
                     date.atTime(java.time.LocalTime.parse(time))
                             .atZone(java.time.ZoneId.of("Asia/Shanghai"))
                             .toInstant()
-                            .toEpochMilli());
+                            .toEpochMilli(),
+                    paperStyle);
         }
     }
 
@@ -552,8 +565,8 @@ final class HubData {
         };
         for (int[] pair : october) add(LocalDate.of(2026, 10, pair[0]), pair[1]);
         add(LocalDate.of(2026, 11, 1), 4);
-        add(LocalDate.of(2026, 11, 2), 17);
-        add(TODAY, 1);
+        add(LocalDate.of(2026, 11, 2), 40, "winter_frost");
+        add(TODAY, 1, "winter_frost");
     }
 
     Fortune fortune(int id) {
@@ -561,7 +574,11 @@ final class HubData {
     }
 
     private void add(LocalDate date, int id) {
-        archive.put(date, new Entry(date, "20:26", fortune(id)));
+        add(date, id, "");
+    }
+
+    private void add(LocalDate date, int id, String paperStyle) {
+        archive.put(date, new Entry(date, "20:26", fortune(id), paperStyle));
     }
 
     static int gradeColor(String grade) {
@@ -844,7 +861,8 @@ final class HubData {
                         string(f, "grade", ""),
                         List.copyOf(poem),
                         string(f, "interpretation", "")),
-                at);
+                at,
+                string(r, "paperStyle", ""));
     }
 
     void fortunes(JsonObject root) {

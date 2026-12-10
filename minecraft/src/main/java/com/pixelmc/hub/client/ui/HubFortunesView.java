@@ -16,7 +16,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/** Fortunes calendar, collection counter, and reading dialogs managed as a {@link HubBuiltInPage}. */
+/**
+ * Fortunes calendar, collection counter, and reading dialogs managed as a {@link HubBuiltInPage}.
+ */
 final class HubFortunesView implements HubBuiltInPage {
     interface Host {
         long modalAt();
@@ -102,9 +104,11 @@ final class HubFortunesView implements HubBuiltInPage {
 
     HubData.Entry todayEntry() {
         HubData data = ui.data;
-        return ui.live()
-                ? data.todayRecord
-                : new HubData.Entry(data.today, "20:26", data.fortune(1));
+        if (ui.live()) return data.todayRecord;
+        HubData.Entry cached = data.archive.get(data.today);
+        return cached != null
+                ? cached
+                : new HubData.Entry(data.today, "20:26", data.fortune(1), "winter_frost");
     }
 
     void calendarRequest() {
@@ -319,18 +323,20 @@ final class HubFortunesView implements HubBuiltInPage {
                 20,
                 paper.ink(),
                 true);
-        if (isReading)
-            ui.text(
+        if (isReading) {
+            String meta =
                     reading.date().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"))
                             + " · "
                             + ui.playerName
-                            + " 所得",
-                    modalX + 25,
-                    modalY + 65,
-                    12,
-                    paper.muted(),
-                    false);
-        else
+                            + " 所得";
+            ui.text(meta, modalX + 25, modalY + 65, 12, paper.muted(), false);
+            HubFortunePaper.Tier readingTier = HubFortunePaper.resolve(reading);
+            if (readingTier.isSeasonal()) {
+                float mw = d.textWidth(meta, 12, false);
+                HubFortunePaper.drawTierPill(
+                        d, readingTier, modalX + 25 + mw + 10, modalY + 64.5f, 10, ui.dark);
+            }
+        } else
             HubWinterSheet.illustration(
                     d, "fortune-tailpiece", modalX + modalW - 148, modalY + 17, 77, 41, 1);
         float closeX = modalX + modalW - 55, closeY = modalY + 20;
@@ -348,6 +354,13 @@ final class HubFortunesView implements HubBuiltInPage {
             d.rect(modalX + 1, bodyTop, modalW - 2, bodyH, paper.paper());
             HubWinterSheet.grain(d, modalX + 1, bodyTop, modalW - 2, bodyH, 0, 1);
             float x = modalX + 25, y = bodyTop + 20 - readingScroll, w = 313;
+            HubFortunePaper.Tier readingTier = HubFortunePaper.resolve(reading);
+            int[] stageColors =
+                    readingTier.isSeasonal()
+                            ? (ui.dark
+                                    ? new int[] {0xff1c2c38, 0xff13202a}
+                                    : new int[] {0xffeaf2f8, 0xffd7e5f0})
+                            : new int[] {paper.soft(), paper.cover()};
             d.radialGradientRoundRect(
                     x,
                     y,
@@ -358,7 +371,7 @@ final class HubFortunesView implements HubBuiltInPage {
                     y + 385 * .35f,
                     w * .8f,
                     385 * .95f,
-                    new int[] {paper.soft(), paper.cover()},
+                    stageColors,
                     new float[] {0, 1});
             HubWinterSheet.grain(d, x, y, w, 385, 14, 1);
             journalSlip(reading, x + 4, y + 8, w - 8, 369, modalAt, false);
@@ -514,59 +527,107 @@ final class HubFortunesView implements HubBuiltInPage {
         boolean winter = ui.winter;
         HubData.Entry entry = ui.reading;
         HubData.Fortune f = entry.fortune();
+        HubFortunePaper.Tier tier = HubFortunePaper.resolve(entry);
         float x = modalX + 26, y = modalY + 121, w = 319.5f, h = modalH - 147;
         var paper = d.winterPaper();
         boolean winterColors = winter && d.literalColors(true);
-        if (winter) HubWinterSheet.letter(d, x, y, w, h, false, ui.opacity);
-        else {
-            d.linearGradientRoundRect(
-                    x, y, w, h, 6, 110, new int[] {0xfff7f0dd, 0xfffffaf0}, new float[] {0, 1});
-            d.strokeRoundRect(x, y, w, h, 6, 1, 0xffe6dcc1);
-            d.boxShadow(x, y, w, h, 6, 0, 6, 16, 0, 0x12867955);
-        }
-        ui.trackedCenter(
-                "第" + f.id() + "签 · " + f.grade(),
-                x + w / 2,
-                y + 39,
-                11,
-                .5f,
-                HubData.gradeColor(f.grade()),
-                false,
-                false);
-        ui.trackedCenter(
-                f.title(), x + w / 2, y + 89, 29, 4, winter ? paper.ink() : 0xff68604c, true, true);
-        for (int i = 0; i < f.poem().size(); i++)
+        if (tier.isSeasonal()) {
+            HubFortunePaper.Palette pal = HubFortunePaper.palette(tier, ui.dark);
+            boolean prevLit = d.literalColors(true);
+            try {
+                HubFortunePaper.drawClassicCardPaper(d, tier, x, y, w, h, 8, ui.dark, ui.opacity);
+                ui.trackedCenter(
+                        "第" + f.id() + "签 · " + f.grade(),
+                        x + w / 2,
+                        y + 39,
+                        11,
+                        .5f,
+                        pal.numberInk(),
+                        false,
+                        false);
+                ui.trackedCenter(f.title(), x + w / 2, y + 89, 29, 4, pal.ink(), true, true);
+                for (int i = 0; i < f.poem().size(); i++)
+                    ui.trackedCenter(
+                            f.poem().get(i),
+                            x + w / 2,
+                            y + 133 + i * 35.2f,
+                            16,
+                            2,
+                            pal.ink(),
+                            false,
+                            true);
+                ui.push(Matrix33.makeRotate(-5, x + w / 2, y + 292));
+                ui.beginAlpha(.82f, x + w / 2 - 11, y + 281, 22, 22);
+                d.strokeRoundRect(x + w / 2 - 11, y + 281, 22, 22, 2, 1, pal.stampColor());
+                ui.serifCenter("签", x + w / 2, y + 297, 12, pal.stampColor(), true);
+                ui.endAlpha();
+                ui.pop();
+                HubFortunePaper.drawClassicInscription(
+                        d, ui, tier, x + w / 2, y + 335, ui.dark, ui.opacity);
+            } finally {
+                d.literalColors(prevLit);
+            }
+        } else {
+            if (winter) HubWinterSheet.letter(d, x, y, w, h, false, ui.opacity);
+            else {
+                d.linearGradientRoundRect(
+                        x, y, w, h, 6, 110, new int[] {0xfff7f0dd, 0xfffffaf0}, new float[] {0, 1});
+                d.strokeRoundRect(x, y, w, h, 6, 1, 0xffe6dcc1);
+                d.boxShadow(x, y, w, h, 6, 0, 6, 16, 0, 0x12867955);
+            }
             ui.trackedCenter(
-                    f.poem().get(i),
+                    "第" + f.id() + "签 · " + f.grade(),
                     x + w / 2,
-                    y + 133 + i * 35.2f,
-                    16,
-                    2,
-                    winter ? paper.ink() : 0xff84806c,
+                    y + 39,
+                    11,
+                    .5f,
+                    HubData.gradeColor(f.grade()),
                     false,
+                    false);
+            ui.trackedCenter(
+                    f.title(),
+                    x + w / 2,
+                    y + 89,
+                    29,
+                    4,
+                    winter ? paper.ink() : 0xff68604c,
+                    true,
                     true);
-        int corner = winter ? paper.stitch() : 0xffcbbc93;
-        d.line(x + 8, y + 8, x + 26, y + 8, 1, corner);
-        d.line(x + 8, y + 8, x + 8, y + 26, 1, corner);
-        d.line(x + w - 8, y + h - 8, x + w - 26, y + h - 8, 1, corner);
-        d.line(x + w - 8, y + h - 8, x + w - 8, y + h - 26, 1, corner);
-        ui.push(Matrix33.makeRotate(-5, x + w / 2, y + 292));
-        ui.beginAlpha(.7f, x + w / 2 - 11, y + 281, 22, 22);
-        d.strokeRoundRect(
-                x + w / 2 - 11, y + 281, 22, 22, 0, 1, winter ? paper.mail() : 0xffb58b6b);
-        ui.serifCenter("签", x + w / 2, y + 297, 12, winter ? paper.mailInk() : 0xffb08767, false);
-        ui.endAlpha();
-        ui.pop();
-        ui.trackedCenter(
-                "DAILY FORTUNES",
-                x + w / 2,
-                y + 333,
-                10,
-                2,
-                winter ? paper.muted() : 0xffc1b693,
-                false,
-                false);
-        if (winter) HubWinterSheet.illustration(d, "sleeping-fox", x, y + 341, w, 31, ui.opacity);
+            for (int i = 0; i < f.poem().size(); i++)
+                ui.trackedCenter(
+                        f.poem().get(i),
+                        x + w / 2,
+                        y + 133 + i * 35.2f,
+                        16,
+                        2,
+                        winter ? paper.ink() : 0xff84806c,
+                        false,
+                        true);
+            int corner = winter ? paper.stitch() : 0xffcbbc93;
+            d.line(x + 8, y + 8, x + 26, y + 8, 1, corner);
+            d.line(x + 8, y + 8, x + 8, y + 26, 1, corner);
+            d.line(x + w - 8, y + h - 8, x + w - 26, y + h - 8, 1, corner);
+            d.line(x + w - 8, y + h - 8, x + w - 8, y + h - 26, 1, corner);
+            ui.push(Matrix33.makeRotate(-5, x + w / 2, y + 292));
+            ui.beginAlpha(.7f, x + w / 2 - 11, y + 281, 22, 22);
+            d.strokeRoundRect(
+                    x + w / 2 - 11, y + 281, 22, 22, 0, 1, winter ? paper.mail() : 0xffb58b6b);
+            ui.serifCenter(
+                    "签", x + w / 2, y + 297, 12, winter ? paper.mailInk() : 0xffb08767, false);
+            ui.endAlpha();
+            ui.pop();
+            ui.trackedCenter(
+                    "DAILY FORTUNES",
+                    x + w / 2,
+                    y + 333,
+                    10,
+                    2,
+                    winter ? paper.muted() : 0xffc1b693,
+                    false,
+                    false);
+            if (winter)
+                HubWinterSheet.illustration(d, "sleeping-fox", x, y + 341, w, 31, ui.opacity);
+        }
         float rx = x + w + 29;
         ui.icon("leaf", rx, y + 8, 15, winter ? paper.muted() : 0xff8f7da7);
         ui.tracked("解签", rx + 23, y + 21, 12, 2, winter ? paper.muted() : 0xff8f7da7, 500, false);
@@ -781,14 +842,23 @@ final class HubFortunesView implements HubBuiltInPage {
             ui.text(grade, x, mid + 46, 12, winterTone(0xff884633, 0xfff0ac88), true);
             float gx = x + d.textWidth(grade, 12, true) + 8;
             d.line(gx, mid + 34, gx, mid + 48, 1, winterTone(0xffa69e81, 0xff73816b));
-            ui.text(featured.date().format(HubView.DATE), gx + 8, mid + 46, 12, ink, false);
+            String dateText = featured.date().format(HubView.DATE);
+            ui.text(dateText, gx + 8, mid + 46, 12, ink, false);
+            float clearX = gx + 115;
+            HubFortunePaper.Tier featureTier = HubFortunePaper.resolve(featured);
+            if (featureTier.isSeasonal()) {
+                float px = gx + 8 + d.textWidth(dateText, 12, false) + 10;
+                float pw =
+                        HubFortunePaper.drawTierPill(d, featureTier, px, mid + 45.5f, 10, ui.dark);
+                clearX = Math.max(clearX, px + pw + 8);
+            }
             if (ui.live())
                 ui.plainControl(
                         "clear-feature",
                         "清除手册展示",
                         "x",
                         "",
-                        gx + 115,
+                        clearX,
                         mid + 29,
                         24,
                         24,
@@ -1014,9 +1084,16 @@ final class HubFortunesView implements HubBuiltInPage {
                 if (day < 1 || day > month.lengthOfMonth()) continue;
                 LocalDate date = month.atDay(day);
                 HubData.Entry entry = records.get(date);
+                HubFortunePaper.Tier cellTier = HubFortunePaper.resolve(entry);
+                boolean seasonal = cellTier.isSeasonal();
                 boolean future = date.isAfter(data.today), selected = date.equals(selectedDate);
-                if (!future && ui.inside(x, y, cellW, cellH))
+                boolean hovered = !future && ui.inside(x, y, cellW, cellH);
+                if (seasonal) {
+                    HubFortunePaper.drawWinterCalendarCell(
+                            d, cellTier, x, y, cellW, cellH, selected, hovered, dark);
+                } else if (hovered) {
                     d.rect(x, y + 1, cellW, cellH - 1, HubView.withAlpha(ink, .08f));
+                }
                 float fs = cellH <= 45 ? 13 : cellH <= 54 ? 15 : 17.5f,
                         cyDay = y + cellH / 2,
                         numberH = fs * (cellH <= 45 ? 1.16f : cellH <= 54 ? 1.26f : 1.32f);
@@ -1027,22 +1104,37 @@ final class HubFortunesView implements HubBuiltInPage {
                                         : y + Math.max(4f, (cellH - numberH) * 0.30f),
                         cx = x + cellW / 2,
                         badgeHalfW = fs * 0.86f;
-                if (selected)
-                    d.roundRect(cx - badgeHalfW, ny, badgeHalfW * 2, numberH, 3, 0xff934835);
+                int cellInk = seasonal ? HubFortunePaper.calendarInk(cellTier, dark) : ink;
+                if (selected) {
+                    if (seasonal) {
+                        HubFortunePaper.drawWinterSelectedDayBadge(
+                                d, cellTier, cx - badgeHalfW, ny, badgeHalfW * 2, numberH, dark);
+                    } else {
+                        d.roundRect(cx - badgeHalfW, ny, badgeHalfW * 2, numberH, 3, 0xff934835);
+                    }
+                }
                 ui.serifCenter(
                         Integer.toString(day),
                         cx,
                         ny + (numberH + fs * .69f) / 2,
                         fs,
-                        selected ? 0xfffff3d8 : future ? HubView.withAlpha(ink, .63f) : ink,
+                        selected
+                                ? (seasonal ? 0xfff4fbff : 0xfffff3d8)
+                                : future ? HubView.withAlpha(ink, .63f) : cellInk,
                         true);
                 if (date.equals(data.today))
-                    ui.serif("今", cx + badgeHalfW + 3.5f, ny + 8.5f, 9, red, true);
+                    ui.serif(
+                            "今",
+                            cx + badgeHalfW + 3.5f,
+                            ny + 8.5f,
+                            9,
+                            seasonal ? HubFortunePaper.calendarTodayInk(cellTier, dark) : red,
+                            true);
                 if (entry != null) {
                     float labelSize = cellH <= 54 ? 10 : 11.5f;
                     String label =
                             ui.fitTracked(
-                                    entry.fortune().title(), cellW - 9, labelSize, 0, 550, true);
+                                    entry.fortune().title(), cellW - 12, labelSize, 0, 550, true);
                     float lw = d.textWidthSerif(label, labelSize, false);
                     float gapBottom = y + cellH - (ny + numberH);
                     float baseline = ny + numberH + (gapBottom + labelSize * 0.78f) * 0.5f;
@@ -1053,7 +1145,7 @@ final class HubFortunesView implements HubBuiltInPage {
                             labelSize * .7f,
                             1,
                             HubData.gradeColor(entry.fortune().grade()));
-                    ui.serif(label, cx - (lw + 5) / 2 + 5, baseline, labelSize, ink, false);
+                    ui.serif(label, cx - (lw + 5) / 2 + 5, baseline, labelSize, cellInk, false);
                 }
                 if (!future)
                     ui.hit(
@@ -1090,24 +1182,38 @@ final class HubFortunesView implements HubBuiltInPage {
                     bottom = Math.min(MONTH_END, y + rowH);
             if (top >= bottom) continue;
             var entry = entries.get(i);
-            if (selectedDate.equals(entry.date()) || ui.inside(MONTH_X, top, w, bottom - top))
+            HubFortunePaper.Tier rowTier = HubFortunePaper.resolve(entry);
+            boolean rowActive =
+                    selectedDate.equals(entry.date()) || ui.inside(MONTH_X, top, w, bottom - top);
+            if (rowTier.isSeasonal()) {
+                HubFortunePaper.drawWinterListRowAccent(
+                        d, rowTier, MONTH_X, y, w, rowH, rowActive, ui.dark);
+            } else if (rowActive) {
                 d.rect(MONTH_X, y, w, rowH, HubView.withAlpha(ink, .08f));
+            }
             d.line(MONTH_X, y + rowH - 1, MONTH_RIGHT, y + rowH - 1, 1, rule);
             ui.text(
                     entry.date().format(DateTimeFormatter.ofPattern("MM / dd")),
-                    MONTH_X + 7,
+                    MONTH_X + 10,
                     y + 26,
                     12,
                     sub,
                     false);
-            ui.serif(
-                    ui.fitTracked(entry.fortune().title(), w - 155, 16, 0, 700, true),
-                    MONTH_X + 70,
-                    y + 27,
-                    16,
-                    ink,
-                    true);
             float gx = MONTH_RIGHT - 81;
+            String title =
+                    ui.fitTracked(
+                            entry.fortune().title(),
+                            w - (rowTier.isSeasonal() ? 226 : 158),
+                            16,
+                            0,
+                            700,
+                            true);
+            ui.serif(title, MONTH_X + 72, y + 27, 16, ink, true);
+            if (rowTier.isSeasonal()) {
+                float titleW = d.textWidthSerif(title, 16, true);
+                HubFortunePaper.drawTierPill(
+                        d, rowTier, MONTH_X + 72 + titleW + 10, y + 25.5f, 9f, ui.dark);
+            }
             d.rect(gx, y + 14, 3, 14, HubData.gradeColor(entry.fortune().grade()));
             ui.text(entry.fortune().grade(), gx + 8, y + 25, 11, sub, false);
             ui.icon("chevron-right", MONTH_RIGHT - 21, y + 13, 15, sub);
@@ -1156,9 +1262,16 @@ final class HubFortunesView implements HubBuiltInPage {
         ui.push(
                 HubDraw.cssPerspective(
                         cx, ly + sh * .05f, 700, -5 * (1 - e), 0, 0, 1, 0, -2 * (1 - e)));
-        HubCollectionArt.filtered(
-                d, "journal-slip", lx, ly, sw, sh, dark ? .87f : 1, dark ? .84f : 1);
-        int ink = 0xff3f372a;
+        HubFortunePaper.Tier tier = HubFortunePaper.resolve(entry);
+        boolean seasonal = tier.isSeasonal();
+        HubFortunePaper.Palette pal = seasonal ? HubFortunePaper.palette(tier, dark) : null;
+        if (seasonal) {
+            HubFortunePaper.drawJournalBackdrop(d, tier, lx, ly, sw, sh, dark);
+        } else {
+            HubCollectionArt.filtered(
+                    d, "journal-slip", lx, ly, sw, sh, dark ? .87f : 1, dark ? .84f : 1);
+        }
+        int ink = seasonal ? pal.ink() : 0xff3f372a;
         if (entry == null) {
             slipImprint(null, cx, cy - 80);
             ui.icon("scroll-text", cx - 14, cy - 37, 28, ink);
@@ -1175,7 +1288,7 @@ final class HubFortunesView implements HubBuiltInPage {
                 ui.textCenter(lines.get(i), cx, cy + 53 + i * 18.6f, 12, 0xff534932, false);
         } else {
             HubData.Fortune fortune = entry.fortune();
-            float scriptH = sh * .56f;
+            float scriptH = sh * (seasonal ? .53f : .56f);
             int maxPoem =
                     fortune.poem().stream()
                             .mapToInt(line -> line.codePointCount(0, line.length()))
@@ -1196,7 +1309,7 @@ final class HubFortunesView implements HubBuiltInPage {
                     mainGap = Math.min(18, w * .0145f);
             float poemW = count * fs * 1.21f + Math.max(0, count - 1) * gap,
                     scriptW = poemW + sep + mainGap + ts * 1.2f;
-            float s = Math.min(1, (sw * .86f) / Math.max(1, scriptW));
+            float s = Math.min(1, (sw * (seasonal ? .80f : .86f)) / Math.max(1, scriptW));
             fs *= s;
             ts *= s;
             gap *= s;
@@ -1205,12 +1318,22 @@ final class HubFortunesView implements HubBuiltInPage {
             scriptW *= s;
             poemW *= s;
             float actualH = Math.max(maxPoem * fs * 1.1f, titleLen * ts * 1.11f),
-                    top = cy - actualH / 2 - 5;
-            slipImprint(fortune, cx, top - 31);
+                    top = cy - actualH / 2 - (seasonal ? 9 : 5);
+            if (seasonal) {
+                HubFortunePaper.drawJournalHeaderImprint(d, ui, tier, fortune, cx, top - 30, dark);
+            } else {
+                slipImprint(fortune, cx, top - 31);
+            }
             float right = cx + scriptW / 2;
             verticalText(fortune.title(), right - ts * .6f, top, ts, 1.11f, ink, true);
             float divider = right - ts * 1.2f - mainGap;
-            d.line(divider, top, divider, top + maxPoem * fs * 1.1f, 1, 0x69af9273);
+            d.line(
+                    divider,
+                    top,
+                    divider,
+                    top + maxPoem * fs * 1.1f,
+                    1,
+                    seasonal ? pal.divider() : 0x69af9273);
             for (int i = 0; i < count; i++)
                 verticalText(
                         fortune.poem().get(i),
@@ -1222,18 +1345,22 @@ final class HubFortunesView implements HubBuiltInPage {
                         false);
             boolean archived = confirmedArchived(entry);
             String footer = ui.fit(ui.playerName, sw * .37f, 10, false) + " 所得  " + entry.time();
-            float fy = top + actualH + 21,
-                    fw = d.textWidth(footer, 10, false),
-                    fx = cx - (fw + (archived ? 23 : 0)) / 2;
-            ui.text(footer, fx, fy, 10, 0xff514832, false);
-            if (archived) {
-                float stampX = fx + fw + 6, stampY = fy - 13;
-                d.save();
-                d.canvas().concat(Matrix33.makeRotate(-5, stampX + 8, stampY + 8));
-                d.strokeRoundRect(stampX, stampY, 17, 17, 3, 1, 0xff924736);
-                d.strokeRoundRect(stampX + 2, stampY + 2, 13, 13, 2, 1, 0xff924736);
-                ui.serifCenter("藏", stampX + 8.5f, stampY + 12.5f, 11, 0xff924736, true);
-                d.restore();
+            float fy = top + actualH + (seasonal ? 19 : 21);
+            if (seasonal) {
+                HubFortunePaper.drawJournalFooter(
+                        d, ui, tier, footer, archived, cx, fy, ly, sw, sh, dark);
+            } else {
+                float fw = d.textWidth(footer, 10, false), fx = cx - (fw + (archived ? 23 : 0)) / 2;
+                ui.text(footer, fx, fy, 10, 0xff514832, false);
+                if (archived) {
+                    float stampX = fx + fw + 6, stampY = fy - 13;
+                    d.save();
+                    d.canvas().concat(Matrix33.makeRotate(-5, stampX + 8, stampY + 8));
+                    d.strokeRoundRect(stampX, stampY, 17, 17, 3, 1, 0xff924736);
+                    d.strokeRoundRect(stampX + 2, stampY + 2, 13, 13, 2, 1, 0xff924736);
+                    ui.serifCenter("藏", stampX + 8.5f, stampY + 12.5f, 11, 0xff924736, true);
+                    d.restore();
+                }
             }
         }
         ui.pop();
@@ -1407,77 +1534,95 @@ final class HubFortunesView implements HubBuiltInPage {
             if (day < 1 || day > month.lengthOfMonth()) continue;
             LocalDate date = month.atDay(day);
             HubData.Entry entry = records.get(date);
+            HubFortunePaper.Tier cellTier = HubFortunePaper.resolve(entry);
+            boolean seasonal = cellTier.isSeasonal();
             boolean future = date.isAfter(data.today),
                     selected = date.equals(selectedDate),
                     today = date.equals(data.today);
             int grade = entry == null ? 0xffa0a7bb : HubData.gradeColor(entry.fortune().grade());
-            boolean previousColors = d.literalColors(true);
-            if (entry != null) {
-                int[] colors =
-                        dark
-                                ? new int[] {
-                                    0xff354058,
-                                    0xff303d51,
-                                    HubView.mix(grade, 0xff30394a, .74f),
-                                    HubView.mix(grade, 0xff30394a, .44f)
-                                }
-                                : new int[] {
-                                    0xffffffff,
-                                    0xcfffffff,
-                                    HubView.lighten(grade, .8f),
-                                    HubView.lighten(grade, .43f)
-                                };
-                for (int index = 0; index < colors.length; index++)
-                    colors[index] = ui.a(colors[index]);
-                d.linearGradientRoundRect(
-                        x, y, cellW, cellH, 11, 140, colors, new float[] {.08f, .4f, .69f, 1});
-                d.insetBoxShadow(
-                        x, y, cellW, cellH, 11, 0, 1, 0, 0, ui.a(dark ? 0x14d8e3f5 : 0xffffffff));
-            } else
-                d.roundRect(
-                        x,
-                        y,
-                        cellW,
-                        cellH,
-                        11,
-                        ui.a(
-                                dark
-                                        ? (future ? 0x3820283d : 0x5c202b40)
-                                        : (future ? 0xfff5f5fa : 0xfff4f4fa)));
             float selection = ui.stateTransition("day-selected-" + date, selected ? 1 : 0, 160);
-            int edge =
-                    dark ? (future ? 0x0caabade : 0x20adbfde) : (future ? 0xffeeedf5 : 0xffe6e7f1);
-            d.strokeRoundRect(
-                    x + .5f,
-                    y + .5f,
-                    cellW - 1,
-                    cellH - 1,
-                    11,
-                    1,
-                    ui.a(HubView.mix(edge, dark ? 0xffc2a6e6 : 0xff8b6bb9, selection)));
-            if (selection > 0) {
-                d.boxShadow(
-                        x,
-                        y,
-                        cellW,
-                        cellH,
+            boolean previousColors = d.literalColors(true);
+            if (seasonal) {
+                HubFortunePaper.drawClassicCalendarCell(
+                        d, cellTier, x, y, cellW, cellH, selection, dark, ui.opacity);
+            } else {
+                if (entry != null) {
+                    int[] colors =
+                            dark
+                                    ? new int[] {
+                                        0xff354058,
+                                        0xff303d51,
+                                        HubView.mix(grade, 0xff30394a, .74f),
+                                        HubView.mix(grade, 0xff30394a, .44f)
+                                    }
+                                    : new int[] {
+                                        0xffffffff,
+                                        0xcfffffff,
+                                        HubView.lighten(grade, .8f),
+                                        HubView.lighten(grade, .43f)
+                                    };
+                    for (int index = 0; index < colors.length; index++)
+                        colors[index] = ui.a(colors[index]);
+                    d.linearGradientRoundRect(
+                            x, y, cellW, cellH, 11, 140, colors, new float[] {.08f, .4f, .69f, 1});
+                    d.insetBoxShadow(
+                            x,
+                            y,
+                            cellW,
+                            cellH,
+                            11,
+                            0,
+                            1,
+                            0,
+                            0,
+                            ui.a(dark ? 0x14d8e3f5 : 0xffffffff));
+                } else
+                    d.roundRect(
+                            x,
+                            y,
+                            cellW,
+                            cellH,
+                            11,
+                            ui.a(
+                                    dark
+                                            ? (future ? 0x3820283d : 0x5c202b40)
+                                            : (future ? 0xfff5f5fa : 0xfff4f4fa)));
+                int edge =
+                        dark
+                                ? (future ? 0x0caabade : 0x20adbfde)
+                                : (future ? 0xffeeedf5 : 0xffe6e7f1);
+                d.strokeRoundRect(
+                        x + .5f,
+                        y + .5f,
+                        cellW - 1,
+                        cellH - 1,
                         11,
-                        0,
-                        0,
-                        0,
-                        2,
-                        ui.a(HubView.withAlpha(dark ? 0x2bb395d6 : 0x279a7bc3, selection)));
-                d.boxShadow(
-                        x,
-                        y,
-                        cellW,
-                        cellH,
-                        11,
-                        0,
-                        4,
-                        9,
-                        0,
-                        ui.a(HubView.withAlpha(dark ? 0x38121932 : 0x198876aa, selection)));
+                        1,
+                        ui.a(HubView.mix(edge, dark ? 0xffc2a6e6 : 0xff8b6bb9, selection)));
+                if (selection > 0) {
+                    d.boxShadow(
+                            x,
+                            y,
+                            cellW,
+                            cellH,
+                            11,
+                            0,
+                            0,
+                            0,
+                            2,
+                            ui.a(HubView.withAlpha(dark ? 0x2bb395d6 : 0x279a7bc3, selection)));
+                    d.boxShadow(
+                            x,
+                            y,
+                            cellW,
+                            cellH,
+                            11,
+                            0,
+                            4,
+                            9,
+                            0,
+                            ui.a(HubView.withAlpha(dark ? 0x38121932 : 0x198876aa, selection)));
+                }
             }
             float hover =
                     ui.transition(
@@ -1492,50 +1637,82 @@ final class HubFortunesView implements HubBuiltInPage {
                         cellH - 1,
                         11,
                         1,
-                        ui.a(HubView.withAlpha(dark ? 0xffb39ace : 0xffb396d8, hover)));
-            d.literalColors(previousColors);
-            ui.text(
-                    Integer.toString(day),
-                    x + 10,
-                    y + 20,
-                    12,
-                    future ? 0xffacb2c2 : 0xff65728b,
-                    false);
-            if (today) ui.textRight("今天", x + cellW - 7, y + 18, 9, 0xff8f70ad, false);
+                        ui.a(
+                                HubView.withAlpha(
+                                        seasonal
+                                                ? (dark ? 0xffa6d8f5 : 0xff5a93ba)
+                                                : (dark ? 0xffb39ace : 0xffb396d8),
+                                        hover)));
+            if (seasonal) {
+                HubFortunePaper.Palette pal = HubFortunePaper.palette(cellTier, dark);
+                ui.text(Integer.toString(day), x + 10, y + 20, 12, pal.ink(), false);
+                if (today)
+                    ui.textRight(
+                            "今天",
+                            x + cellW - 7,
+                            y + 18,
+                            9,
+                            HubFortunePaper.calendarTodayInk(cellTier, dark),
+                            false);
+                d.literalColors(previousColors);
+            } else {
+                d.literalColors(previousColors);
+                ui.text(
+                        Integer.toString(day),
+                        x + 10,
+                        y + 20,
+                        12,
+                        future ? 0xffacb2c2 : 0xff65728b,
+                        false);
+                if (today) ui.textRight("今天", x + cellW - 7, y + 18, 9, 0xff8f70ad, false);
+            }
             float slipH = Math.min(38, cellH - 26), slipW = slipH * .83f;
             if (!future) {
                 d.save();
                 d.translate(x + cellW / 2, y + cellH / 2 + slipH / 2 - 10);
                 d.canvas().rotate(-8);
-                ui.image(
-                        "fortune-slip",
-                        -slipW / 2,
-                        -slipH / 2,
-                        slipW,
-                        slipH,
-                        entry != null ? 1 : .14f);
+                if (seasonal) {
+                    float miniH = Math.min(38f, cellH - 24f);
+                    float miniW = miniH * (580f / 927f);
+                    HubFortunePaper.drawProfileMiniSlip(
+                            d, cellTier, -miniW / 2f, -miniH / 2f, miniW, miniH, dark);
+                } else {
+                    ui.image(
+                            "fortune-slip",
+                            -slipW / 2,
+                            -slipH / 2,
+                            slipW,
+                            slipH,
+                            entry != null ? 1 : .14f);
+                }
                 d.restore();
             }
             if (entry != null) {
+                if (seasonal) {
+                    HubFortunePaper.drawMicroMark(
+                            d, cellTier, x + 11f, y + cellH - 10f, 3.6f, dark);
+                }
                 String label = entry.fortune().grade();
                 float labelWidth = d.textWidth(label, 9, 400) + 6;
                 previousColors = d.literalColors(true);
+                int pillBg =
+                        seasonal
+                                ? (dark ? 0xb810263a : 0xb8f4fafe)
+                                : (dark ? 0x9c172335 : 0x80ffffff);
+                int pillText =
+                        seasonal
+                                ? HubFortunePaper.palette(cellTier, dark).numberInk()
+                                : (dark
+                                        ? HubView.mix(grade, 0xfff4edda, .48f)
+                                        : HubView.mix(grade, 0xff24352e, .1f));
                 d.roundRect(
                         x + cellW - 3 - labelWidth,
                         y + cellH - 17,
                         labelWidth,
                         14,
                         3,
-                        ui.a(dark ? 0x9c172335 : 0x80ffffff));
-                ui.textRight(
-                        label,
-                        x + cellW - 6,
-                        y + cellH - 6,
-                        9,
-                        dark
-                                ? HubView.mix(grade, 0xfff4edda, .48f)
-                                : HubView.mix(grade, 0xff24352e, .1f),
-                        false);
+                        ui.a(pillBg));
+                ui.textRight(label, x + cellW - 6, y + cellH - 6, 9, pillText, false);
                 d.literalColors(previousColors);
             }
             if (!future)
@@ -1574,8 +1751,17 @@ final class HubFortunesView implements HubBuiltInPage {
             boolean selected = entry.date().equals(selectedDate);
             d.roundRect(258, y, 618, 70, 11, ui.a(selected ? 0xffeee7fb : 0x90ffffff));
             d.strokeRoundRect(258, y, 618, 70, 11, 1, ui.a(0xffe7e5f2));
-            ui.image("fortune-slip", 270, y + 14, 32, 41, 1);
+            HubFortunePaper.Tier rowTier = HubFortunePaper.resolve(entry);
+            if (rowTier.isSeasonal()) {
+                HubFortunePaper.drawProfileMiniSlip(d, rowTier, 271, y + 12, 29, 46, ui.dark);
+            } else {
+                ui.image("fortune-slip", 270, y + 14, 32, 41, 1);
+            }
             ui.text(entry.fortune().title(), 319, y + 29, 13, 0xff55617b, true);
+            if (rowTier.isSeasonal()) {
+                float tw = d.textWidth(entry.fortune().title(), 13, true);
+                HubFortunePaper.drawTierPill(d, rowTier, 319 + tw + 8, y + 28.5f, 9.5f, ui.dark);
+            }
             ui.text(
                     entry.date().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"))
                             + "  "
@@ -1637,48 +1823,110 @@ final class HubFortunesView implements HubBuiltInPage {
                 ui.textCenter(stateLabel() + " · 尚未归档", 1077, 562, 11, 0xffa39bab, false);
         } else {
             HubData.Fortune f = entry.fortune();
-            paper(937, 219, 280, 331);
-            boolean previousColors = d.literalColors(true);
-            d.save();
-            d.translate(1077, 262.5f);
-            d.canvas().rotate(-6);
-            d.boxShadow(-24, -24.5f, 48, 49, 13, 0, 3, 8, 0, ui.a(dark ? 0x40161126 : 0x29b69c64));
-            d.linearGradientRoundRect(
-                    -24,
-                    -24.5f,
-                    48,
-                    49,
-                    13,
-                    145,
-                    new int[] {
-                        ui.a(dark ? 0x33c7a360 : 0x94f2deac), ui.a(dark ? 0x12e3c47d : 0xfffff7e6)
-                    },
-                    new float[] {0, 1});
-            d.insetBoxShadow(
-                    -24, -24.5f, 48, 49, 13, 1, 1, 1, 0, ui.a(dark ? 0x1ff1ddb5 : 0xffffffff));
-            d.strokeRoundRect(-23.5f, -24, 47, 48, 13, 1, ui.a(dark ? 0x2bdac18d : 0x99ffffff));
-            ui.image("fortune-slip", -15.5f, -21.5f, 31, 43, 1);
-            d.restore();
-            d.literalColors(previousColors);
-            ui.textCenter(
-                    f.grade() + " · 第" + f.id() + "签",
-                    1077,
-                    310,
-                    11,
-                    HubData.gradeColor(f.grade()),
-                    false);
-            ui.trackedCenter(f.title(), 1077, 348, 25, 3, 0xff615b4f, true, true);
-            previousColors = d.literalColors(true);
-            d.line(961, 365, 1193, 365, 1, ui.a(dark ? 0x29d3bd8a : 0x36c9b78d));
-            d.literalColors(previousColors);
-            for (int i = 0; i < f.poem().size(); i++)
-                ui.trackedCenter(
-                        f.poem().get(i), 1077, 391 + i * 30.55f, 13, 1.6f, 0xff817967, false, true);
-            previousColors = d.literalColors(true);
-            d.line(961, 494, 1193, 494, 1, ui.a(dark ? 0x29d3bd8a : 0x36c9b78d));
-            d.literalColors(previousColors);
-            ui.text(ui.fit(ui.playerName, 190, 9, false) + " 所得", 960, 526, 9, 0xffae9565, false);
-            ui.textRight(entry.time(), 1195, 526, 9, 0xffae9565, false);
+            HubFortunePaper.Tier tier = HubFortunePaper.resolve(entry);
+            if (tier.isSeasonal()) {
+                HubFortunePaper.Palette pal = HubFortunePaper.palette(tier, dark);
+                HubFortunePaper.drawClassicCardPaper(
+                        d, tier, 937, 219, 280, 331, 14, dark, ui.opacity);
+                boolean previousColors = d.literalColors(true);
+                try {
+                    d.save();
+                    d.translate(1077, 258f);
+                    d.canvas().rotate(-6);
+                    HubFortunePaper.drawProfileMiniSlip(d, tier, -15.5f, -24f, 31f, 48f, dark);
+                    d.restore();
+                    ui.textCenter(
+                            f.grade() + " · 第" + f.id() + "签",
+                            1077,
+                            303,
+                            11,
+                            pal.numberInk(),
+                            false);
+                    ui.trackedCenter(f.title(), 1077, 338, 25, 3, pal.ink(), true, true);
+                    d.line(961, 354, 1193, 354, 1, pal.divider());
+                    for (int i = 0; i < f.poem().size(); i++)
+                        ui.trackedCenter(
+                                f.poem().get(i),
+                                1077,
+                                378 + i * 28f,
+                                13,
+                                1.6f,
+                                pal.ink(),
+                                false,
+                                true);
+                    d.line(961, 476, 1193, 476, 1, pal.divider());
+                    ui.text(
+                            ui.fit(ui.playerName, 175, 9, false) + " 所得",
+                            962,
+                            499,
+                            9,
+                            pal.subInk(),
+                            false);
+                    ui.textRight(entry.time(), 1192, 499, 9, pal.subInk(), false);
+                    HubFortunePaper.drawClassicInscription(
+                            d, ui, tier, 1077, 525, dark, ui.opacity);
+                } finally {
+                    d.literalColors(previousColors);
+                }
+            } else {
+                paper(937, 219, 280, 331);
+                boolean previousColors = d.literalColors(true);
+                d.save();
+                d.translate(1077, 262.5f);
+                d.canvas().rotate(-6);
+                d.boxShadow(
+                        -24, -24.5f, 48, 49, 13, 0, 3, 8, 0, ui.a(dark ? 0x40161126 : 0x29b69c64));
+                d.linearGradientRoundRect(
+                        -24,
+                        -24.5f,
+                        48,
+                        49,
+                        13,
+                        145,
+                        new int[] {
+                            ui.a(dark ? 0x33c7a360 : 0x94f2deac),
+                            ui.a(dark ? 0x12e3c47d : 0xfffff7e6)
+                        },
+                        new float[] {0, 1});
+                d.insetBoxShadow(
+                        -24, -24.5f, 48, 49, 13, 1, 1, 1, 0, ui.a(dark ? 0x1ff1ddb5 : 0xffffffff));
+                d.strokeRoundRect(-23.5f, -24, 47, 48, 13, 1, ui.a(dark ? 0x2bdac18d : 0x99ffffff));
+                ui.image("fortune-slip", -15.5f, -21.5f, 31, 43, 1);
+                d.restore();
+                d.literalColors(previousColors);
+                ui.textCenter(
+                        f.grade() + " · 第" + f.id() + "签",
+                        1077,
+                        310,
+                        11,
+                        HubData.gradeColor(f.grade()),
+                        false);
+                ui.trackedCenter(f.title(), 1077, 348, 25, 3, 0xff615b4f, true, true);
+                previousColors = d.literalColors(true);
+                d.line(961, 365, 1193, 365, 1, ui.a(dark ? 0x29d3bd8a : 0x36c9b78d));
+                d.literalColors(previousColors);
+                for (int i = 0; i < f.poem().size(); i++)
+                    ui.trackedCenter(
+                            f.poem().get(i),
+                            1077,
+                            391 + i * 30.55f,
+                            13,
+                            1.6f,
+                            0xff817967,
+                            false,
+                            true);
+                previousColors = d.literalColors(true);
+                d.line(961, 494, 1193, 494, 1, ui.a(dark ? 0x29d3bd8a : 0x36c9b78d));
+                d.literalColors(previousColors);
+                ui.text(
+                        ui.fit(ui.playerName, 190, 9, false) + " 所得",
+                        960,
+                        526,
+                        9,
+                        0xffae9565,
+                        false);
+                ui.textRight(entry.time(), 1195, 526, 9, 0xffae9565, false);
+            }
             ui.icon("check-check", 940, 582, 14, 0xff7f8f87);
             ui.text("已收藏", 962, 594, 10, 0xff7f8f87, false);
             ui.button(

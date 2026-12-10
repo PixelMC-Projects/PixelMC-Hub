@@ -262,3 +262,12 @@ tasks.register('nativeTitlesCeremonialChecks', JavaExec) {
     mainClass = 'com.pixelmc.hub.client.render.NativeTitlesCeremonialChecks'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
 }
+tasks.register('nativeFortunePaperChecks', JavaExec) {
+    dependsOn 'renderChecksClasses'
+    classpath = sourceSets.renderChecks.runtimeClasspath
+    mainClass = 'com.pixelmc.hub.client.ui.NativeFortunePaperChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    System.properties.findAll { key, value -> key.startsWith('pixelmc.paper.') }.each { key, value ->
+        systemProperty key, value.toString()
+    }
+}

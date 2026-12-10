@@ -1269,32 +1269,42 @@ public final class HubProfileView implements AutoCloseable {
                     selected("featuredFortune", "fortunes", "date", "featuredFortuneDate", false);
             if (fortune == null) emptyCollection("精选签笺", "尚未展示签笺", fx, top);
             else {
-                // CSS object-fit:contain keeps the square source inside the 47x65 image box.
-                var slip = draw.imageResource("textures/ui/fortune-slip.png");
-                float imageScale = Math.min(47f / slip.getWidth(), 65f / slip.getHeight());
-                float imageWidth = slip.getWidth() * imageScale,
-                        imageHeight = slip.getHeight() * imageScale;
-                try (Paint imagePaint = new Paint().setAntiAlias(false).setAlphaf(.92f)) {
-                    draw.canvas()
-                            .drawImageRect(
-                                    slip,
-                                    Rect.makeWH(slip.getWidth(), slip.getHeight()),
-                                    Rect.makeXYWH(
-                                            fx + (47 - imageWidth) / 2,
-                                            top + 10 + (65 - imageHeight) / 2,
-                                            imageWidth,
-                                            imageHeight),
-                                    SamplingMode.DEFAULT,
-                                    imagePaint,
-                                    true);
+                String grade = string(fortune, "grade", "");
+                HubFortunePaper.Tier tier =
+                        HubFortunePaper.resolve(string(fortune, "paperStyle", ""), grade);
+                if (tier.isSeasonal()) {
+                    HubFortunePaper.drawProfileMiniSlip(
+                            draw, tier, fx + 3f, top + 10f, 41f, 65f, dark);
+                } else {
+                    // CSS object-fit:contain keeps the square source inside the 47x65 image box.
+                    var slip = draw.imageResource("textures/ui/fortune-slip.png");
+                    float imageScale = Math.min(47f / slip.getWidth(), 65f / slip.getHeight());
+                    float imageWidth = slip.getWidth() * imageScale,
+                            imageHeight = slip.getHeight() * imageScale;
+                    try (Paint imagePaint = new Paint().setAntiAlias(false).setAlphaf(.92f)) {
+                        draw.canvas()
+                                .drawImageRect(
+                                        slip,
+                                        Rect.makeWH(slip.getWidth(), slip.getHeight()),
+                                        Rect.makeXYWH(
+                                                fx + (47 - imageWidth) / 2,
+                                                top + 10 + (65 - imageHeight) / 2,
+                                                imageWidth,
+                                                imageHeight),
+                                        SamplingMode.DEFAULT,
+                                        imagePaint,
+                                        true);
+                    }
                 }
-                draw.text(
-                        string(fortune, "grade", "") + " · 第 " + string(fortune, "id", "") + " 签",
-                        fx + 63,
-                        top + 12,
-                        11,
-                        muted(),
-                        400);
+                String meta = grade + " · 第 " + string(fortune, "id", "") + " 签";
+                draw.text(meta, fx + 63, top + 12, 11, muted(), 400);
+                if (tier.isSeasonal()) {
+                    float metaW = draw.textWidth(meta, 11, 400);
+                    if (metaW + 84f <= cell - 63f) {
+                        HubFortunePaper.drawTierPill(
+                                draw, tier, fx + 63 + metaW + 7f, top + 11.5f, 9.2f, dark);
+                    }
+                }
                 draw.textSerif(
                         fit(string(fortune, "title", ""), cell - 63, 17, 600),
                         fx + 63,
@@ -1408,16 +1418,21 @@ public final class HubProfileView implements AutoCloseable {
                 titleText(value, bx + 10, by + 22, 11, cardWidth - 20);
                 draw.text(acquired(value) + " 获得", bx + 10, by + 43, 9, muted(), 400);
             } else {
-                String text = fit(string(value, "title", ""), cardWidth * .49f, 11, 550);
+                String text = fit(string(value, "title", ""), cardWidth * .44f, 11, 550);
                 draw.text(text, bx + 10, by + 20, 11, ink(), 550);
-                draw.text(
-                        string(value, "grade", "") + " · 第 " + string(value, "id", "") + " 签",
-                        bx + 16 + draw.textWidth(text, 11, 550),
-                        by + 20,
-                        9,
-                        muted(),
-                        400);
-                draw.text(acquired(value) + " 获得", bx + 10, by + 40, 9, muted(), 400);
+                String optGrade = string(value, "grade", "");
+                String optMeta = optGrade + " · 第 " + string(value, "id", "") + " 签";
+                float optMetaX = bx + 16 + draw.textWidth(text, 11, 550);
+                draw.text(optMeta, optMetaX, by + 20, 9, muted(), 400);
+                HubFortunePaper.Tier optTier =
+                        HubFortunePaper.resolve(string(value, "paperStyle", ""), optGrade);
+                String acq = acquired(value) + " 获得";
+                draw.text(acq, bx + 10, by + 40, 9, muted(), 400);
+                if (optTier.isSeasonal()) {
+                    float acqW = draw.textWidth(acq, 9, 400);
+                    HubFortunePaper.drawTierPill(
+                            draw, optTier, bx + 18 + acqW, by + 39.5f, 8.5f, dark);
+                }
             }
             hit(
                     hitId,
